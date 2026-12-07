@@ -108,6 +108,17 @@ Item {
     }
 
     function stream() {
+        // 여러 PC를 동시에 띄울 수 있게 원격 화면은 새 창으로 열고, 이 화면은 PC 목록으로 돌아감
+        cleanup()
+        if (JindamBridge.launchStreamWindow(host, "Desktop", pcName)) {
+            stackView.pop()
+            return
+        }
+        streamInWindow()
+    }
+
+    // (새 창을 못 띄우면) 이 창 안에서 원격
+    function streamInWindow() {
         stageLabel.text = qsTr("%1에 연결하는 중...").arg(pcName)
         JindamBridge.setStreamTitle(pcName)
         streamLauncher = JindamBridge.createStreamLauncher(host, "Desktop")

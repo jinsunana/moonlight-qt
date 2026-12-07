@@ -11,6 +11,9 @@
 #include <QWriteLocker>
 #include <QRandomGenerator>
 #include <QSysInfo>
+#include <QCoreApplication>
+#include <QProcess>
+#include <QProcessEnvironment>
 
 // 진담컴 관리 서버 (손님 로그인·PC 목록·미리보기·페어링 요청)
 #define JINDAM_SERVER "https://pc.jindam.shop"
@@ -119,7 +122,22 @@ void JindamBridge::setStreamTitle(const QString& title)
 
 QString JindamBridge::streamTitle()
 {
+    if (s_StreamTitle.isEmpty()) {
+        // 새 창으로 띄운 원격은 부모 프로그램이 넘겨준 PC 이름을 씀
+        return qEnvironmentVariable("JINDAM_STREAM_TITLE");
+    }
     return s_StreamTitle;
+}
+
+bool JindamBridge::launchStreamWindow(const QString& host, const QString& app, const QString& title)
+{
+    QProcess proc;
+    proc.setProgram(QCoreApplication::applicationFilePath());
+    proc.setArguments({ QStringLiteral("stream"), host, app });
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("JINDAM_STREAM_TITLE"), title);
+    proc.setProcessEnvironment(env);
+    return proc.startDetached();
 }
 
 QString JindamBridge::deviceName() const

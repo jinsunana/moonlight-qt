@@ -36,6 +36,9 @@ public:
 
     // 원격 창 제목에 쓸 PC 이름 (session.cpp가 읽음)
     Q_INVOKABLE void setStreamTitle(const QString& title);
+
+    // 원격 화면을 새 창(별도 프로그램 실행)으로 열기 → 여러 PC를 동시에 띄울 수 있음
+    Q_INVOKABLE bool launchStreamWindow(const QString& host, const QString& app, const QString& title);
     static QString streamTitle();
 
     // 이 컴퓨터 이름 (페어링 기록에 표시)
