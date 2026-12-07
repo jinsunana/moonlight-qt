@@ -172,6 +172,17 @@ void StreamingPreferences::reload()
     language = static_cast<Language>(settings.value(SER_LANGUAGE,
                                                     static_cast<int>(Language::LANG_AUTO)).toInt());
 
+    // 진담컴 원격: 원격 PC 임대용 기본값 (처음 한 번만 적용, 이후 손님이 설정에서 바꾸면 그대로 둠)
+    // - 마우스를 원격 화면에 가두지 않음 (원격 데스크톱 방식) → 창 밖으로 자유롭게 나감
+    // - 창 모드로 시작 → 내 PC 화면과 오가며 쓰기 편하게
+    if (!settings.value("jindam/defaults_v1", false).toBool()) {
+        absoluteMouseMode = true;
+        windowMode = WindowMode::WM_WINDOWED;
+        settings.setValue(SER_ABSMOUSEMODE, absoluteMouseMode);
+        settings.setValue(SER_WINDOWMODE, static_cast<int>(windowMode));
+        settings.setValue("jindam/defaults_v1", true);
+    }
+
 
     // Perform default settings updates as required based on last default version
     if (defaultVer < 1) {

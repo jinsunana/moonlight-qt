@@ -63,7 +63,7 @@ Item {
             console.warn("JD: pcs set " + o.pcs.length)
             buildNotice()
             statusText.text = o.pcs.length === 0 ? qsTr("아직 배정된 PC가 없어요. 진담컴에 문의해 주세요.")
-                                                 : qsTr("PC를 더블클릭하면 바로 접속돼요. 오른쪽 클릭으로 재부팅·그룹 이동을 할 수 있어요.")
+                                                 : qsTr("PC를 더블클릭하면 바로 접속돼요. 원격 화면에서 마우스가 안 빠지면 Ctrl+Alt+Shift+Z, 원격 끝내기는 Ctrl+Alt+Shift+Q")
         })
     }
 
