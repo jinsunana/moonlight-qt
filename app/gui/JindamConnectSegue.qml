@@ -16,6 +16,7 @@ Item {
     property string token: ""
     property bool started: false
     property bool pairTried: false
+    property bool resetTried: false
     property var pairLauncher: null
     property var streamLauncher: null
 
@@ -40,7 +41,14 @@ Item {
         onTriggered: fail(qsTr("연결 준비가 너무 오래 걸려요. PC 쪽 준비가 안 된 것 같아요. 진담컴에 문의해 주세요."))
     }
 
+    Timer {
+        id: retryTimer
+        interval: 40000
+        onTriggered: pair()
+    }
+
     function cleanup() {
+        retryTimer.stop()
         pairTimer.stop()
         if (pairLauncher) { JindamBridge.dispose(pairLauncher); pairLauncher = null }
         if (streamLauncher) { JindamBridge.dispose(streamLauncher); streamLauncher = null }
@@ -71,6 +79,19 @@ Item {
                     JindamBridge.dispose(pairLauncher)
                     pairLauncher = null
                     stream()
+                    return
+                }
+                // 예전 연결 요청이 남아 있으면(409) 정리를 요청하고 한 번만 다시 시도
+                if (!resetTried && text.indexOf("already exists") >= 0) {
+                    resetTried = true
+                    JindamBridge.dispose(pairLauncher)
+                    pairLauncher = null
+                    pairTimer.stop()
+                    stageLabel.text = qsTr("이전 연결 요청을 정리하고 있어요... (최대 40초)")
+                    api("POST", "/api/client/pair-reset", { pc: pcId }, function(code, o) {
+                        if (code !== 200) { fail((o && o.error) ? o.error : qsTr("정리를 요청하지 못했어요 (%1).").arg(code)); return }
+                        retryTimer.start()
+                    })
                     return
                 }
                 fail(qsTr("연결 준비에 실패했어요. 잠시 후 다시 시도해 주세요.") + "\n\n" + text)
