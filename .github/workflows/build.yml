@@ -3,11 +3,9 @@ name: Build
 permissions:
   contents: read
 
+# 진담컴: 원래 Moonlight 전체 빌드(리눅스·맥 포함)는 수동으로만 실행
 on:
-  push:
-  pull_request:
-    branches:
-      - master
+  workflow_dispatch:
 
 concurrency:
   group: build-${{ github.ref }}

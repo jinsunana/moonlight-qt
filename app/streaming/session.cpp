@@ -2,6 +2,7 @@
 #include "settings/streamingpreferences.h"
 #include "streaming/streamutils.h"
 #include "backend/richpresencemanager.h"
+#include "jindam/jindambridge.h"
 
 #include <Limelight.h>
 #include "SDL_compat.h"
@@ -1888,7 +1889,7 @@ void Session::exec()
 #ifdef Q_OS_DARWIN
     std::string windowName = QString(m_Computer->name).toStdString();
 #else
-    std::string windowName = QString(m_Computer->name + " - Moonlight").toStdString();
+    std::string windowName = QString((JindamBridge::streamTitle().isEmpty() ? m_Computer->name : JindamBridge::streamTitle()) + QStringLiteral(" - 진담컴 원격")).toStdString();
 #endif
 
     m_Window = SDL_CreateWindow(windowName.c_str(),

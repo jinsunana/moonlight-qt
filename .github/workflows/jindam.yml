@@ -1,0 +1,67 @@
+---
+# 진담컴 원격: 코드를 올리면 윈도우용 프로그램을 자동으로 만듦
+name: Jindam Remote (Windows)
+permissions:
+  contents: read
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: jindam-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2025
+    env:
+      QT_VERSION: 6.12.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          submodules: 'recursive'
+          fetch-depth: 1
+
+      - name: Set version
+        shell: bash
+        run: echo "CI_VERSION=$(echo ${GITHUB_SHA} | cut -c1-7)" >> "$GITHUB_ENV"
+
+      - name: Download dependencies
+        run: powershell ./setup-deps.ps1
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          cache: true
+          set-env: false
+          add-tools-to-path: false
+          tools: 'tools_qtcreator_gui'
+          version: ${{ env.QT_VERSION }}
+          aqtsource: 'git+https://github.com/miurahr/aqtinstall.git@073e34d7c2ab4ae6961ed7cca690b3abd5ba5a7e'
+
+      - name: Build x64
+        shell: cmd
+        run: |
+          set "PATH=%QT_PATH%;%PATH%"
+          scripts\build-arch.bat Release x64
+        env:
+          QT_PATH: ${{ runner.workspace }}\Qt\${{ env.QT_VERSION }}\msvc2022_64\bin
+
+      - name: Make portable folder
+        shell: pwsh
+        run: |
+          $d = "build/deploy-x64-release"
+          Rename-Item "$d/Moonlight.exe" "JindamRemote.exe"
+          if (Test-Path "$d/portable.dat.inactive") { Remove-Item "$d/portable.dat.inactive" }
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Compress-Archive -Path "$d/*" -DestinationPath "out/JindamRemote-$env:CI_VERSION.zip"
+
+      - name: Upload
+        uses: actions/upload-artifact@v6
+        with:
+          name: JindamRemote-${{ env.CI_VERSION }}
+          path: out/*.zip
+          compression-level: 0
+          if-no-files-found: error

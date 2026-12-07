@@ -165,7 +165,12 @@ macx {
     CONFIG += ffmpeg
 }
 
+# 진담컴: 한글 문자열을 UTF-8로 컴파일
+CONFIG += utf8_source
+win32-msvc*: QMAKE_CXXFLAGS += /utf-8
+
 SOURCES += \
+    jindam/jindambridge.cpp \
     backend/nvaddress.cpp \
     backend/nvapp.cpp \
     cli/pair.cpp \
@@ -207,6 +212,7 @@ SOURCES += \
     wm.cpp
 
 HEADERS += \
+    jindam/jindambridge.h \
     SDL_compat.h \
     backend/nvaddress.h \
     backend/nvapp.h \
@@ -547,9 +553,9 @@ unix:!macx: {
 }
 win32 {
     RC_ICONS = moonlight.ico
-    QMAKE_TARGET_COMPANY = Moonlight Game Streaming Project
-    QMAKE_TARGET_DESCRIPTION = Moonlight Game Streaming Client
-    QMAKE_TARGET_PRODUCT = Moonlight
+    QMAKE_TARGET_COMPANY = Jindam
+    QMAKE_TARGET_DESCRIPTION = Jindam Remote
+    QMAKE_TARGET_PRODUCT = Jindam Remote
 
     CONFIG -= embed_manifest_exe
     QMAKE_LFLAGS += /MANIFEST:embed /MANIFESTINPUT:$${PWD}/Moonlight.exe.manifest

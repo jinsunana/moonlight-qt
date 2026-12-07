@@ -9,6 +9,7 @@ import AutoUpdateChecker 1.0
 import StreamingPreferences 1.0
 import SystemProperties 1.0
 import SdlGamepadKeyNavigation 1.0
+import JindamBridge 1.0
 
 ApplicationWindow {
     property bool pollingActive: false
@@ -20,7 +21,8 @@ ApplicationWindow {
 
     id: window
     width: 1280
-    height: 600
+    height: 720
+    title: JindamBridge.appTitle
 
     // This function runs prior to creation of the initial StackView item
     function doEarlyInit() {
@@ -304,8 +306,7 @@ ApplicationWindow {
 
             NavigableToolButton {
                 id: discordButton
-                visible: SystemProperties.hasBrowser &&
-                         stackView.currentItem instanceof SettingsView
+                visible: false
 
                 iconSource: "qrc:/res/discord.svg"
 
@@ -377,8 +378,7 @@ ApplicationWindow {
                 }
 
                 Component.onCompleted: {
-                    AutoUpdateChecker.onUpdateAvailable.connect(updateAvailable)
-                    AutoUpdateChecker.start()
+                    // 진담컴 원격: 원래 Moonlight 업데이트 알림은 쓰지 않음
                 }
 
                 Keys.onDownPressed: {
@@ -388,7 +388,7 @@ ApplicationWindow {
 
             NavigableToolButton {
                 id: helpButton
-                visible: SystemProperties.hasBrowser
+                visible: false
 
                 iconSource: "qrc:/res/question_mark.svg"
 

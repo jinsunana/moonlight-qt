@@ -1,0 +1,107 @@
+#include "jindambridge.h"
+
+#include "backend/computermanager.h"
+#include "backend/nvcomputer.h"
+#include "backend/nvaddress.h"
+#include "cli/pair.h"
+#include "cli/startstream.h"
+#include "settings/streamingpreferences.h"
+
+#include <QSettings>
+#include <QRandomGenerator>
+#include <QSysInfo>
+
+// 진담컴 관리 서버 (손님 로그인·PC 목록·미리보기·페어링 요청)
+#define JINDAM_SERVER "https://pc.jindam.shop"
+
+QString JindamBridge::s_StreamTitle;
+
+JindamBridge::JindamBridge(QObject* parent)
+    : QObject(parent)
+{
+}
+
+QString JindamBridge::serverUrl() const
+{
+    return QStringLiteral(JINDAM_SERVER);
+}
+
+QString JindamBridge::appTitle() const
+{
+    return QStringLiteral("진담컴 원격");
+}
+
+QString JindamBridge::load(const QString& key) const
+{
+    QSettings s;
+    return s.value("jindam/" + key).toString();
+}
+
+void JindamBridge::save(const QString& key, const QString& value)
+{
+    QSettings s;
+    if (value.isEmpty()) {
+        s.remove("jindam/" + key);
+    }
+    else {
+        s.setValue("jindam/" + key, value);
+    }
+}
+
+QString JindamBridge::generatePin() const
+{
+    return QString::number(QRandomGenerator::global()->bounded(10000)).rightJustified(4, '0');
+}
+
+int JindamBridge::pairState(QObject* computerManager, const QString& host) const
+{
+    ComputerManager* cm = qobject_cast<ComputerManager*>(computerManager);
+    if (cm == nullptr) {
+        return -1;
+    }
+
+    const QString want = host.toLower();
+    const auto computers = cm->getComputers();
+    for (NvComputer* c : computers) {
+        const auto addrs = c->uniqueAddresses();
+        for (const NvAddress& a : addrs) {
+            if (a.address().toLower() == want || a.toString().toLower() == want) {
+                return c->pairState == NvComputer::PS_PAIRED ? 1 : 0;
+            }
+        }
+    }
+    return -1;
+}
+
+QObject* JindamBridge::createPairLauncher(const QString& host, const QString& pin)
+{
+    return new CliPair::Launcher(host, pin, this);
+}
+
+QObject* JindamBridge::createStreamLauncher(const QString& host, const QString& app)
+{
+    return new CliStartStream::Launcher(host, app, StreamingPreferences::get(), this);
+}
+
+void JindamBridge::dispose(QObject* obj)
+{
+    if (obj != nullptr) {
+        obj->deleteLater();
+    }
+}
+
+void JindamBridge::setStreamTitle(const QString& title)
+{
+    s_StreamTitle = title;
+}
+
+QString JindamBridge::streamTitle()
+{
+    return s_StreamTitle;
+}
+
+QString JindamBridge::deviceName() const
+{
+    QString n = QSysInfo::machineHostName();
+    return n.isEmpty() ? QStringLiteral("PC") : n;
+}
