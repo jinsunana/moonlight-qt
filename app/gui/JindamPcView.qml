@@ -17,6 +17,30 @@ Item {
     property string currentGroup: ""      // "" = 전체
     property int tick: 0                 // 미리보기 갱신용
     property int tileSize: Number(JindamBridge.load("tile") || "1")   // 0 작게 1 보통 2 크게
+    property int viewMode: Number(JindamBridge.load("view") || "0")   // 0 미리보기 1 목록
+    property var cols: [
+        { t: qsTr("상태"), w: 70 }, { t: qsTr("번호"), w: 50 }, { t: qsTr("PC 이름"), w: 160 }, { t: qsTr("접속 IP"), w: 140 },
+        { t: qsTr("외부 IP"), w: 140 }, { t: qsTr("CPU"), w: 70 }, { t: qsTr("남은 용량"), w: 90 }, { t: qsTr("램 사용량"), w: 120 },
+        { t: qsTr("해상도"), w: 110 }, { t: qsTr("켜진 시간"), w: 120 }, { t: qsTr("남은 기간"), w: 90 }, { t: qsTr("그룹"), w: 100 }
+    ]
+    property int listWidth: { var w = 0; for (var i = 0; i < cols.length; i++) w += cols[i].w; return w }
+    function cellText(pc, i, idx) {
+        var st = pc.stats || {}
+        switch (i) {
+        case 1: return (idx + 1) + qsTr("번")
+        case 2: return pc.name
+        case 3: return pc.ip || ""
+        case 4: return pc.extIp || ""
+        case 5: return st.cpu !== undefined && st.cpu !== null ? st.cpu + "%" : ""
+        case 6: return st.disk || ""
+        case 7: return st.mem || ""
+        case 8: return st.res || ""
+        case 9: return st.up || ""
+        case 10: return pc.daysLeft === null || pc.daysLeft === undefined ? qsTr("미정") : pc.daysLeft < 0 ? qsTr("끝남") : qsTr("%1일").arg(pc.daysLeft)
+        case 11: return pc.group || ""
+        }
+        return ""
+    }
     property string notice: ""
 
     function api(method, path, body, cb) {
@@ -175,8 +199,21 @@ Item {
                     }
                 }
 
-                Label { text: qsTr("칸 크기"); opacity: 0.7 }
+                Button {
+                    text: qsTr("미리보기")
+                    flat: gridPage.viewMode !== 0
+                    highlighted: gridPage.viewMode === 0
+                    onClicked: { gridPage.viewMode = 0; JindamBridge.save("view", "0") }
+                }
+                Button {
+                    text: qsTr("목록")
+                    flat: gridPage.viewMode !== 1
+                    highlighted: gridPage.viewMode === 1
+                    onClicked: { gridPage.viewMode = 1; JindamBridge.save("view", "1") }
+                }
+                Label { text: qsTr("칸 크기"); opacity: 0.7; visible: gridPage.viewMode === 0 }
                 ComboBox {
+                    visible: gridPage.viewMode === 0
                     model: [qsTr("작게"), qsTr("보통"), qsTr("크게")]
                     currentIndex: gridPage.tileSize
                     onActivated: {
@@ -209,8 +246,88 @@ Item {
         }
 
         // 미리보기 바둑판
+        // 목록 보기 (상태·IP·CPU·램·디스크·해상도·켜진 시간)
+        Flickable {
+            id: listArea
+            visible: gridPage.viewMode === 1
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            contentWidth: Math.max(width, listCol.width)
+            contentHeight: listCol.height
+            flickableDirection: Flickable.HorizontalAndVerticalFlick
+            ScrollBar.horizontal: ScrollBar {}
+            ScrollBar.vertical: ScrollBar {}
+
+            Column {
+                id: listCol
+                // 머리줄
+                Row {
+                    Repeater {
+                        model: gridPage.cols
+                        delegate: Rectangle {
+                            width: modelData.w; height: 32; color: "#262626"; border.color: "#3a3a3a"
+                            Label { anchors.centerIn: parent; text: modelData.t; font.bold: true; font.pointSize: 9 }
+                        }
+                    }
+                }
+                Repeater {
+                    model: gridPage.visiblePcs()
+                    delegate: Rectangle {
+                        id: rowRect
+                        property var pc: modelData
+                        property int rowIndex: index
+                        width: gridPage.listWidth
+                        height: 30
+                        color: rowHover.containsMouse ? "#3a2a20" : (index % 2 ? "#2b2b2b" : "#303030")
+                        Row {
+                            Repeater {
+                                model: gridPage.cols
+                                delegate: Item {
+                                    width: modelData.w; height: 30
+                                    Rectangle {
+                                        visible: index === 0
+                                        anchors.centerIn: parent
+                                        width: 50; height: 20; radius: 10
+                                        color: rowRect.pc.online === "on" ? "#ff6a13" : "#3a3a3a"
+                                        Label { anchors.centerIn: parent; text: rowRect.pc.online === "on" ? "ON" : "OFF"; font.bold: true; font.pointSize: 8; color: "white" }
+                                    }
+                                    Label {
+                                        visible: index !== 0
+                                        anchors.centerIn: parent
+                                        width: parent.width - 8
+                                        horizontalAlignment: Text.AlignHCenter
+                                        elide: Text.ElideRight
+                                        font.pointSize: 9
+                                        text: gridPage.cellText(rowRect.pc, index, rowRect.rowIndex)
+                                        color: index === 10 && rowRect.pc.daysLeft !== null && rowRect.pc.daysLeft !== undefined && rowRect.pc.daysLeft <= 3 ? "#ffb020" : "#e4e7ec"
+                                    }
+                                }
+                            }
+                        }
+                        MouseArea {
+                            id: rowHover
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            onDoubleClicked: (mouse) => { if (mouse.button === Qt.LeftButton) gridPage.connectPc(rowRect.pc) }
+                            onClicked: (mouse) => { if (mouse.button === Qt.RightButton) rowMenu.popup() }
+                        }
+                        Menu {
+                            id: rowMenu
+                            MenuItem { text: qsTr("접속"); onTriggered: gridPage.connectPc(rowRect.pc) }
+                            MenuItem { text: qsTr("재부팅"); onTriggered: { rebootDialog.pc = rowRect.pc; rebootDialog.open() } }
+                            MenuSeparator {}
+                            MenuItem { text: qsTr("그룹 이동..."); onTriggered: { groupDialog.pc = rowRect.pc; groupDialog.open() } }
+                        }
+                    }
+                }
+            }
+        }
+
         GridView {
             id: grid
+            visible: gridPage.viewMode === 0
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
