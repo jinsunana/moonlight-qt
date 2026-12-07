@@ -33,7 +33,15 @@ Item {
         x.send(body ? JSON.stringify(body) : null)
     }
 
+    // 1분 30초가 지나도 PIN이 안 들어가면 멈춰 있지 말고 안내
+    Timer {
+        id: pairTimer
+        interval: 90000
+        onTriggered: fail(qsTr("연결 준비가 너무 오래 걸려요. PC 쪽 준비가 안 된 것 같아요. 진담컴에 문의해 주세요."))
+    }
+
     function cleanup() {
+        pairTimer.stop()
         if (pairLauncher) { JindamBridge.dispose(pairLauncher); pairLauncher = null }
         if (streamLauncher) { JindamBridge.dispose(streamLauncher); streamLauncher = null }
     }
@@ -48,7 +56,8 @@ Item {
     // 처음 접속하는 PC: 서버에 PIN을 맡기면 임대 PC 쪽에서 자동으로 넣어 줌
     function pair() {
         pairTried = true
-        stageLabel.text = qsTr("처음 접속이라 연결을 준비하고 있어요... (최대 30초)")
+        stageLabel.text = qsTr("처음 접속이라 연결을 준비하고 있어요... (최대 1분)")
+        pairTimer.restart()
         var pin = JindamBridge.generatePin()
         api("POST", "/api/client/pair", { pc: pcId, pin: pin, device: JindamBridge.deviceName() }, function(code, o) {
             if (code !== 200 || !o || !o.ok) {
