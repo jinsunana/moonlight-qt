@@ -39,8 +39,7 @@ Item {
         JindamBridge.save("token", "")
         refreshTimer.stop()
         thumbTimer.stop()
-        var component = Qt.createComponent("JindamLoginView.qml")
-        stackView.replace(gridPage, component.createObject(stackView), StackView.Immediate)
+        stackView.replace(gridPage, "qrc:/gui/JindamLoginView.qml", {}, StackView.Immediate)
     }
 
     function load() {
@@ -100,13 +99,7 @@ Item {
             infoDialog.show(qsTr("%1은(는) 아직 원격 접속 준비 중이에요. 잠시 후 다시 시도해 주세요.").arg(pc.name))
             return
         }
-        var component = Qt.createComponent("JindamConnectSegue.qml")
-        if (component.status !== Component.Ready) {
-            infoDialog.show(component.errorString())
-            return
-        }
-        var segue = component.createObject(stackView, { "pcId": pc.id, "pcName": pc.name, "host": pc.stream, "token": token })
-        stackView.push(segue)
+        stackView.push("qrc:/gui/JindamConnectSegue.qml", { "pcId": pc.id, "pcName": pc.name, "host": pc.stream, "token": token })
     }
 
     function rebootPc(pc) {

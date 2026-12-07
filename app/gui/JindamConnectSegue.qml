@@ -98,10 +98,8 @@ Item {
             fail(qsTr("접속하지 못했어요.") + "\n\n" + text)
         })
         streamLauncher.sessionCreated.connect(function(appName, session) {
-            var component = Qt.createComponent("StreamSegue.qml")
-            var s = component.createObject(stackView, { "appName": pcName, "session": session, "quitAfter": false })
             // 원격이 끝나면 PC 목록으로 바로 돌아가도록 이 화면을 바꿔 끼움
-            stackView.replace(segue, s)
+            stackView.replace(segue, "qrc:/gui/StreamSegue.qml", { "appName": pcName, "session": session, "quitAfter": false })
         })
         streamLauncher.execute(ComputerManager)
     }

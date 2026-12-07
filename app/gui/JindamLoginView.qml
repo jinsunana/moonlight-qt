@@ -24,12 +24,7 @@ Item {
     }
 
     function goGrid() {
-        var component = Qt.createComponent("JindamPcView.qml")
-        if (component.status !== Component.Ready) {
-            errorLabel.text = component.errorString()
-            return
-        }
-        stackView.replace(loginView, component.createObject(stackView), StackView.Immediate)
+        stackView.replace(loginView, "qrc:/gui/JindamPcView.qml", {}, StackView.Immediate)
     }
 
     function doLogin() {
