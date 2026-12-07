@@ -135,7 +135,14 @@ SDL_Window* StreamUtils::createTestWindow()
     return testWindow;
 }
 
+// 진담컴: 원격 화면을 창에 꽉 차게 늘림 (검은 여백 없음). 마우스 위치 계산도 같은 함수를 써서 그대로 맞음
 void StreamUtils::scaleSourceToDestinationSurface(SDL_Rect* src, SDL_Rect* dst)
+{
+    (void)src;
+    (void)dst;
+}
+
+void StreamUtils::keepAspectToDestinationSurface(SDL_Rect* src, SDL_Rect* dst)
 {
     int dstH = SDL_ceilf((float)dst->w * src->h / src->w);
     int dstW = SDL_ceilf((float)dst->h * src->w / src->h);

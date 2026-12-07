@@ -14,6 +14,11 @@ public:
     static
     void scaleSourceToDestinationSurface(SDL_Rect* src, SDL_Rect* dst);
 
+    // 진담컴: 비율 유지(검은 여백) 계산 — 창 크기 정할 때 씀
+    static
+    void keepAspectToDestinationSurface(SDL_Rect* src, SDL_Rect* dst);
+
+
     static
     void screenSpaceToNormalizedDeviceCoords(SDL_FRect* rect, int viewportWidth, int viewportHeight);
 

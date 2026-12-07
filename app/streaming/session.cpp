@@ -1416,7 +1416,7 @@ void Session::getWindowDimensions(int desiredWidth, int desiredHeight, bool only
         dst.w = ((int)(usableBounds.w * 0.80f)) & ~0x1;  // even width
         dst.h = ((int)(usableBounds.h * 0.80f)) & ~0x1;  // even height
 
-        StreamUtils::scaleSourceToDestinationSurface(&src, &dst);
+        StreamUtils::keepAspectToDestinationSurface(&src, &dst);
 
         // Only scale the size down, never up
         if (desiredWidth >= dst.w || desiredHeight >= dst.h) {
