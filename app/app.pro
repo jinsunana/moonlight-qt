@@ -171,6 +171,7 @@ win32-msvc*: QMAKE_CXXFLAGS += /utf-8
 
 SOURCES += \
     jindam/jindambridge.cpp \
+    jindam/jindamclip.cpp \
     backend/nvaddress.cpp \
     backend/nvapp.cpp \
     cli/pair.cpp \
@@ -213,6 +214,7 @@ SOURCES += \
 
 HEADERS += \
     jindam/jindambridge.h \
+    jindam/jindamclip.h \
     SDL_compat.h \
     backend/nvaddress.h \
     backend/nvapp.h \

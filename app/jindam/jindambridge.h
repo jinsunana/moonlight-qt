@@ -4,6 +4,8 @@
 #include <QObject>
 #include <QString>
 
+class JindamClip;
+
 class JindamBridge : public QObject
 {
     Q_OBJECT
@@ -38,12 +40,17 @@ public:
     Q_INVOKABLE void setStreamTitle(const QString& title);
 
     // 원격 화면을 새 창(별도 프로그램 실행)으로 열기 → 여러 PC를 동시에 띄울 수 있음
-    Q_INVOKABLE bool launchStreamWindow(const QString& host, const QString& app, const QString& title);
+    // pcId·token: 그 PC와 클립보드(복사한 글)를 서버를 통해 주고받음
+    Q_INVOKABLE bool launchStreamWindow(const QString& host, const QString& app, const QString& title, int pcId = 0, const QString& token = QString());
+    // 이 창 안에서 원격할 때도 클립보드 공유
+    Q_INVOKABLE void startClip(int pcId, const QString& token);
     static QString streamTitle();
 
     // 이 컴퓨터 이름 (페어링 기록에 표시)
     Q_INVOKABLE QString deviceName() const;
 
 private:
+    JindamClip* clip();
+    JindamClip* m_Clip = nullptr;
     static QString s_StreamTitle;
 };

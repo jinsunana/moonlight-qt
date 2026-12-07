@@ -1,4 +1,5 @@
 #include "jindambridge.h"
+#include "jindamclip.h"
 
 #include "backend/computermanager.h"
 #include "backend/nvcomputer.h"
@@ -129,7 +130,18 @@ QString JindamBridge::streamTitle()
     return s_StreamTitle;
 }
 
-bool JindamBridge::launchStreamWindow(const QString& host, const QString& app, const QString& title)
+JindamClip* JindamBridge::clip()
+{
+    if (!m_Clip) m_Clip = new JindamClip(serverUrl(), this);
+    return m_Clip;
+}
+
+void JindamBridge::startClip(int pcId, const QString& token)
+{
+    clip()->add(pcId, token, 0);
+}
+
+bool JindamBridge::launchStreamWindow(const QString& host, const QString& app, const QString& title, int pcId, const QString& token)
 {
     QProcess proc;
     proc.setProgram(QCoreApplication::applicationFilePath());
@@ -137,7 +149,10 @@ bool JindamBridge::launchStreamWindow(const QString& host, const QString& app, c
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     env.insert(QStringLiteral("JINDAM_STREAM_TITLE"), title);
     proc.setProcessEnvironment(env);
-    return proc.startDetached();
+    qint64 pid = 0;
+    if (!proc.startDetached(&pid)) return false;
+    if (pcId > 0 && !token.isEmpty()) clip()->add(pcId, token, pid);
+    return true;
 }
 
 QString JindamBridge::deviceName() const
