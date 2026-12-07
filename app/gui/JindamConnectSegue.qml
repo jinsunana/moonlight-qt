@@ -74,8 +74,8 @@ Item {
             }
             pairLauncher = JindamBridge.createPairLauncher(host, pin)
             pairLauncher.failed.connect(function(text) {
-                // 이미 페어링된 PC면 바로 접속
-                if (text.indexOf("already paired") >= 0) {
+                // 이미 페어링된 PC면 바로 접속 (오류 글은 한국어로 번역되어 나오므로 상태로 판단)
+                if (JindamBridge.pairState(ComputerManager, host) === 1 || text.indexOf("already paired") >= 0) {
                     JindamBridge.dispose(pairLauncher)
                     pairLauncher = null
                     stream()
@@ -99,6 +99,8 @@ Item {
             pairLauncher.success.connect(function() {
                 JindamBridge.dispose(pairLauncher)
                 pairLauncher = null
+                pairTimer.stop()
+                JindamBridge.markPaired(ComputerManager, host)
                 stream()
             })
             pairLauncher.execute(ComputerManager)
@@ -118,8 +120,8 @@ Item {
             streamLauncher.quitRunningApp()
         })
         streamLauncher.failed.connect(function(text) {
-            // 페어링이 풀려 있으면 한 번만 다시 페어링
-            if (!pairTried && text.indexOf("paired") >= 0) {
+            // 페어링이 풀려 있으면 한 번만 다시 페어링 (글자 대신 실제 상태로 판단)
+            if (!pairTried && JindamBridge.pairState(ComputerManager, host) !== 1) {
                 JindamBridge.dispose(streamLauncher)
                 streamLauncher = null
                 pair()

@@ -8,6 +8,7 @@
 #include "settings/streamingpreferences.h"
 
 #include <QSettings>
+#include <QWriteLocker>
 #include <QRandomGenerator>
 #include <QSysInfo>
 
@@ -71,6 +72,27 @@ int JindamBridge::pairState(QObject* computerManager, const QString& host) const
         }
     }
     return -1;
+}
+
+void JindamBridge::markPaired(QObject* computerManager, const QString& host)
+{
+    ComputerManager* cm = qobject_cast<ComputerManager*>(computerManager);
+    if (cm == nullptr) {
+        return;
+    }
+
+    const QString want = host.toLower();
+    const auto computers = cm->getComputers();
+    for (NvComputer* c : computers) {
+        const auto addrs = c->uniqueAddresses();
+        for (const NvAddress& a : addrs) {
+            if (a.address().toLower() == want || a.toString().toLower() == want) {
+                QWriteLocker locker(&c->lock);
+                c->pairState = NvComputer::PS_PAIRED;
+                return;
+            }
+        }
+    }
 }
 
 QObject* JindamBridge::createPairLauncher(const QString& host, const QString& pin)

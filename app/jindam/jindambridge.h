@@ -26,6 +26,9 @@ public:
     // host("주소" 또는 "주소:포트")의 페어링 상태: -1 모름(아직 목록에 없음), 0 안 됨, 1 됨
     Q_INVOKABLE int pairState(QObject* computerManager, const QString& host) const;
 
+    // 페어링이 막 성공한 PC를 바로 '페어링됨'으로 표시 (다음 상태 확인까지 기다리지 않도록)
+    Q_INVOKABLE void markPaired(QObject* computerManager, const QString& host);
+
     // Moonlight 명령줄 기능(pair / stream)을 화면 안에서 쓰기 위한 실행기
     Q_INVOKABLE QObject* createPairLauncher(const QString& host, const QString& pin);
     Q_INVOKABLE QObject* createStreamLauncher(const QString& host, const QString& app);
