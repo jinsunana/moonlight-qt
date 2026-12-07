@@ -182,6 +182,12 @@ void StreamingPreferences::reload()
         settings.setValue(SER_WINDOWMODE, static_cast<int>(windowMode));
         settings.setValue("jindam/defaults_v1", true);
     }
+    // 진담컴: 창 모드에서도 Win·Alt+Tab·Alt+F4 같은 단축키를 원격 PC로 보냄 (원격 창이 선택돼 있을 때)
+    if (!settings.value("jindam/defaults_v2", false).toBool()) {
+        captureSysKeysMode = CaptureSysKeysMode::CSK_ALWAYS;
+        settings.setValue(SER_CAPTURESYSKEYS, static_cast<int>(captureSysKeysMode));
+        settings.setValue("jindam/defaults_v2", true);
+    }
 
 
     // Perform default settings updates as required based on last default version
