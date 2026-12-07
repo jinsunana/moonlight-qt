@@ -33,6 +33,14 @@ void ComputerSeeker::start(int timeout)
     }
 
     m_ComputerManager->startPolling();
+
+    // 진담컴 원격: 이미 목록에 있고 켜져 있는 PC는 상태 변화가 없어 알림이 안 오므로 바로 확인
+    QTimer::singleShot(0, this, [this]() {
+        NvComputer* existing = findMatchingComputer();
+        if (existing != nullptr) {
+            onComputerUpdated(existing);
+        }
+    });
 }
 
 void ComputerSeeker::onComputerUpdated(NvComputer *computer)
