@@ -8,7 +8,7 @@
 #include <utility>
 
 #define COMPUTER_SEEK_TIMEOUT 30000
-#define APP_SEEK_TIMEOUT 10000
+#define APP_SEEK_TIMEOUT 20000
 
 namespace CliStartStream
 {
@@ -229,6 +229,15 @@ void Launcher::onComputerFound(NvComputer *computer)
     Event event(Event::ComputerFound);
     event.computer = computer;
     d->handleEvent(event);
+
+    // 진담컴 원격: PC를 찾으면 찾기 쪽이 상태 확인(폴링)을 멈추므로 다시 켜서 앱 목록을 받아 오고,
+    // 이미 앱 목록이 있으면 기다리지 않고 바로 확인
+    if (d->m_State == StateSeekApp) {
+        d->m_ComputerManager->startPolling();
+        QTimer::singleShot(0, this, [this, computer]() {
+            onComputerUpdated(computer);
+        });
+    }
 }
 
 void Launcher::onComputerUpdated(NvComputer *computer)
