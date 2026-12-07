@@ -37,6 +37,7 @@ ApplicationWindow {
     }
 
     Component.onCompleted: {
+        console.warn("JD: main completed")
         // Show the window according to the user's preferences
         if (SystemProperties.hasDesktopEnvironment) {
             if (StreamingPreferences.uiDisplayMode == StreamingPreferences.UI_MAXIMIZED) {
@@ -52,6 +53,7 @@ ApplicationWindow {
             window.showFullScreen()
         }
 
+        console.warn("JD: window shown")
         if (isGuiLaunch) {
             // Display any modal dialogs for configuration warnings
             if (StreamingPreferences.configurationWarnings) {
@@ -67,6 +69,7 @@ ApplicationWindow {
             // We still need to load the remaining properties even if config warnings are disabled,
             // since some of them are used by the SettingsView to enable/disable certain options.
             SystemProperties.startAsyncLoad()
+            console.warn("JD: async load started")
         }
     }
 

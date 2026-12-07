@@ -24,6 +24,7 @@ Item {
     }
 
     function goGrid() {
+        console.warn("JD: goGrid")
         stackView.replace(loginView, "qrc:/gui/JindamPcView.qml", {}, StackView.Immediate)
     }
 
@@ -56,6 +57,7 @@ Item {
     }
 
     StackView.onActivated: {
+        console.warn("JD: login activated")
         // 자동 로그인을 끈 경우 지난번 로그인 정보는 지움
         if (JindamBridge.load("autologin") === "0") {
             JindamBridge.save("token", "")

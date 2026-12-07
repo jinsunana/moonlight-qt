@@ -43,7 +43,9 @@ Item {
     }
 
     function load() {
+        console.warn("JD: load me")
         api("GET", "/api/client/me", null, function(code, o) {
+            console.warn("JD: me reply " + code)
             if (code !== 200 || !o || !o.ok) {
                 statusText.text = (o && o.error) ? o.error : qsTr("PC 목록을 불러오지 못했어요. 잠시 후 다시 시도해요.")
                 return
@@ -58,6 +60,7 @@ Item {
             groups = g
             if (currentGroup !== "" && g.indexOf(currentGroup) < 0) currentGroup = ""
             pcs = o.pcs
+            console.warn("JD: pcs set " + o.pcs.length)
             buildNotice()
             statusText.text = o.pcs.length === 0 ? qsTr("아직 배정된 PC가 없어요. 진담컴에 문의해 주세요.")
                                                  : qsTr("PC를 더블클릭하면 바로 접속돼요. 오른쪽 클릭으로 재부팅·그룹 이동을 할 수 있어요.")
@@ -116,7 +119,9 @@ Item {
         })
     }
 
+    Component.onCompleted: console.warn("JD: grid created")
     StackView.onActivated: {
+        console.warn("JD: grid activated")
         token = JindamBridge.load("token")
         load()
         refreshTimer.start()
