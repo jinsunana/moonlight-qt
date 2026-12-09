@@ -133,6 +133,37 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
     m_SpecialKeyCombos[KeyComboToggleKeyboardGrab].scanCode = SDL_SCANCODE_K;
     m_SpecialKeyCombos[KeyComboToggleKeyboardGrab].enabled = WMUtils::isRunningDesktopEnvironment();
 
+    // 진담컴: 화질 메뉴/프리셋 단축키 (Ctrl+Alt+Shift+...)
+    m_SpecialKeyCombos[KeyComboJindamMenu].keyCombo = KeyComboJindamMenu;
+    m_SpecialKeyCombos[KeyComboJindamMenu].keyCode = SDLK_SPACE;
+    m_SpecialKeyCombos[KeyComboJindamMenu].scanCode = SDL_SCANCODE_SPACE;
+    m_SpecialKeyCombos[KeyComboJindamMenu].enabled = true;
+
+    m_SpecialKeyCombos[KeyComboJindamQ1].keyCombo = KeyComboJindamQ1;
+    m_SpecialKeyCombos[KeyComboJindamQ1].keyCode = SDLK_1;
+    m_SpecialKeyCombos[KeyComboJindamQ1].scanCode = SDL_SCANCODE_1;
+    m_SpecialKeyCombos[KeyComboJindamQ1].enabled = true;
+
+    m_SpecialKeyCombos[KeyComboJindamQ2].keyCombo = KeyComboJindamQ2;
+    m_SpecialKeyCombos[KeyComboJindamQ2].keyCode = SDLK_2;
+    m_SpecialKeyCombos[KeyComboJindamQ2].scanCode = SDL_SCANCODE_2;
+    m_SpecialKeyCombos[KeyComboJindamQ2].enabled = true;
+
+    m_SpecialKeyCombos[KeyComboJindamQ3].keyCombo = KeyComboJindamQ3;
+    m_SpecialKeyCombos[KeyComboJindamQ3].keyCode = SDLK_3;
+    m_SpecialKeyCombos[KeyComboJindamQ3].scanCode = SDL_SCANCODE_3;
+    m_SpecialKeyCombos[KeyComboJindamQ3].enabled = true;
+
+    m_SpecialKeyCombos[KeyComboJindamCodec].keyCombo = KeyComboJindamCodec;
+    m_SpecialKeyCombos[KeyComboJindamCodec].keyCode = SDLK_b;
+    m_SpecialKeyCombos[KeyComboJindamCodec].scanCode = SDL_SCANCODE_B;
+    m_SpecialKeyCombos[KeyComboJindamCodec].enabled = true;
+
+    m_SpecialKeyCombos[KeyComboJindamStatus].keyCombo = KeyComboJindamStatus;
+    m_SpecialKeyCombos[KeyComboJindamStatus].keyCode = SDLK_i;
+    m_SpecialKeyCombos[KeyComboJindamStatus].scanCode = SDL_SCANCODE_I;
+    m_SpecialKeyCombos[KeyComboJindamStatus].enabled = true;
+
     m_OldIgnoreDevices = SDL_GetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES);
     m_OldIgnoreDevicesExcept = SDL_GetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT);
 

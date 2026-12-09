@@ -171,6 +171,12 @@ private:
         KeyComboTogglePointerRegionLock,
         KeyComboQuitAndExit,
         KeyComboToggleKeyboardGrab,
+        KeyComboJindamMenu,
+        KeyComboJindamQ1,
+        KeyComboJindamQ2,
+        KeyComboJindamQ3,
+        KeyComboJindamCodec,
+        KeyComboJindamStatus,
         KeyComboMax
     };
 

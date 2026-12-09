@@ -33,6 +33,7 @@
 #include <openssl/rand.h>
 
 #include <QCoreApplication>
+#include <QProcess>
 #include <QRunnable>
 #include <QThread>
 #include <QThreadPool>
@@ -1586,6 +1587,100 @@ void Session::toggleFullscreen()
 
     // Input handler might need stop/stop mouse grab after changing modes
     m_InputHandler->updatePointerRegionLock();
+}
+
+// ===== 진담컴: 화질 메뉴 =====
+static QString jindamCodecName(int vcc)
+{
+    switch (vcc) {
+    case StreamingPreferences::VCC_FORCE_H264: return QStringLiteral("H.264");
+    case StreamingPreferences::VCC_FORCE_HEVC: return QStringLiteral("H.265");
+    case StreamingPreferences::VCC_FORCE_AV1: return QStringLiteral("AV1");
+    default: return QStringLiteral("자동");
+    }
+}
+
+void Session::jindamStatusOverlay(const QString& text)
+{
+    QByteArray b = text.toUtf8();
+    m_OverlayManager.updateOverlayText(Overlay::OverlayStatusUpdate, b.constData());
+    m_OverlayManager.setOverlayState(Overlay::OverlayStatusUpdate, true);
+}
+
+void Session::jindamShowStatus()
+{
+    QString t = QStringLiteral("현재 화질: %1fps · %2Mbps · %3")
+                    .arg(m_Preferences->fps)
+                    .arg(m_Preferences->bitrateKbps / 1000)
+                    .arg(jindamCodecName(m_Preferences->videoCodecConfig));
+    jindamStatusOverlay(t);
+}
+
+void Session::jindamShowMenu()
+{
+    // 이미 떠 있으면 끈다 (Space로 토글)
+    if (m_OverlayManager.isOverlayEnabled(Overlay::OverlayStatusUpdate)) {
+        m_OverlayManager.setOverlayState(Overlay::OverlayStatusUpdate, false);
+        return;
+    }
+    QString t = QStringLiteral(
+        "화질 메뉴 (Ctrl+Alt+Shift+)\n"
+        "1 저화질  2 중화질  3 고화질\n"
+        "B 코덱전환   X 전체화면   I 현재상태\n"
+        "지금: %1fps · %2Mbps · %3")
+        .arg(m_Preferences->fps)
+        .arg(m_Preferences->bitrateKbps / 1000)
+        .arg(jindamCodecName(m_Preferences->videoCodecConfig));
+    jindamStatusOverlay(t);
+}
+
+void Session::jindamSetQuality(int level)
+{
+    int fps, br;
+    QString label;
+    switch (level) {
+    case 1: fps = 30; br = 5000; label = QStringLiteral("저화질"); break;
+    case 3: fps = 60; br = 15000; label = QStringLiteral("고화질"); break;
+    default: fps = 60; br = 10000; label = QStringLiteral("중화질"); break;
+    }
+    if (m_Preferences->fps == fps && m_Preferences->bitrateKbps == br) {
+        jindamStatusOverlay(QStringLiteral("이미 %1입니다").arg(label));
+        return;
+    }
+    m_Preferences->fps = fps;
+    m_Preferences->bitrateKbps = br;
+    m_Preferences->save();
+    jindamStatusOverlay(QStringLiteral("%1로 변경 · 다시 연결 중...").arg(label));
+    jindamReconnect();
+}
+
+void Session::jindamToggleCodec()
+{
+    int next = (m_Preferences->videoCodecConfig == StreamingPreferences::VCC_FORCE_H264)
+                   ? StreamingPreferences::VCC_FORCE_HEVC
+                   : StreamingPreferences::VCC_FORCE_H264;
+    m_Preferences->videoCodecConfig = (StreamingPreferences::VideoCodecConfig)next;
+    m_Preferences->save();
+    jindamStatusOverlay(QStringLiteral("코덱 %1 · 다시 연결 중...").arg(jindamCodecName(next)));
+    jindamReconnect();
+}
+
+void Session::jindamReconnect()
+{
+    // 같은 host/app으로 자기 자신을 새 설정으로 다시 띄운다 (env 제목 유지)
+    QStringList args = QCoreApplication::arguments();
+    int idx = args.indexOf(QStringLiteral("stream"));
+    if (idx >= 0 && args.size() > idx + 1) {
+        QString host = args.value(idx + 1);
+        QString app = args.value(idx + 2, QStringLiteral("Desktop"));
+        QProcess::startDetached(QCoreApplication::applicationFilePath(),
+                                { QStringLiteral("stream"), host, app });
+    }
+    // 현재 세션 종료
+    SDL_Event event;
+    event.type = SDL_QUIT;
+    event.quit.timestamp = SDL_GetTicks();
+    SDL_PushEvent(&event);
 }
 
 void Session::notifyMouseEmulationMode(bool enabled)

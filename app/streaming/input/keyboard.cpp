@@ -180,6 +180,24 @@ void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
         updateKeyboardGrabState();
         break;
 
+    case KeyComboJindamMenu:
+        Session::s_ActiveSession->jindamShowMenu();
+        break;
+    case KeyComboJindamQ1:
+        Session::s_ActiveSession->jindamSetQuality(1);
+        break;
+    case KeyComboJindamQ2:
+        Session::s_ActiveSession->jindamSetQuality(2);
+        break;
+    case KeyComboJindamQ3:
+        Session::s_ActiveSession->jindamSetQuality(3);
+        break;
+    case KeyComboJindamCodec:
+        Session::s_ActiveSession->jindamToggleCodec();
+        break;
+    case KeyComboJindamStatus:
+        Session::s_ActiveSession->jindamShowStatus();
+        break;
     default:
         Q_UNREACHABLE();
     }

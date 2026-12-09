@@ -169,6 +169,17 @@ private:
 
     void toggleFullscreen();
 
+    // 진담컴: 화질 메뉴
+    void jindamSetQuality(int level);   // 1=저 2=중 3=고
+    void jindamToggleCodec();
+    void jindamShowStatus();
+    void jindamShowMenu();
+
+private:
+    void jindamReconnect();
+    void jindamStatusOverlay(const QString& text);
+public:
+
     void notifyMouseEmulationMode(bool enabled);
 
     void updateOptimalWindowDisplayMode();
