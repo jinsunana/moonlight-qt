@@ -1,4 +1,5 @@
 #include "input.h"
+#include "streaming/session.h"
 
 #include <Limelight.h>
 #include "SDL_compat.h"
@@ -34,7 +35,20 @@ void SdlInputHandler::handleMouseButtonEvent(SDL_MouseButtonEvent* event)
         // Ignore synthetic mouse events
         return;
     }
-    else if (!isCaptureActive()) {
+
+    // 진담컴: 오른쪽 화질 메뉴 영역의 왼쪽 클릭은 게임으로 보내지 않고 메뉴가 처리
+    if (event->button == SDL_BUTTON_LEFT) {
+        int jmw, jmh;
+        SDL_GetWindowSize(m_Window, &jmw, &jmh);
+        if (Session::get()->jindamMenuRegion(event->x, event->y, jmw, jmh)) {
+            if (event->state == SDL_PRESSED) {
+                Session::get()->jindamMenuClick(event->x, event->y, jmw, jmh);
+            }
+            return;
+        }
+    }
+
+    if (!isCaptureActive()) {
         if (event->button == SDL_BUTTON_LEFT && event->state == SDL_RELEASED &&
                 isMouseInVideoRegion(event->x, event->y)) {
             // Capture the mouse again if clicked when unbound.

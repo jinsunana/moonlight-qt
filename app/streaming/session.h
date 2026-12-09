@@ -175,9 +175,17 @@ private:
     void jindamShowStatus();
     void jindamShowMenu();
 
+    // 진담컴: 오른쪽 클릭 메뉴
+    void jindamMenuSetup();
+    bool jindamMenuRegion(int winX, int winY, int winW, int winH);
+    void jindamMenuClick(int winX, int winY, int winW, int winH);
+
 private:
     void jindamReconnect();
     void jindamStatusOverlay(const QString& text);
+    void jindamMenuRefresh();
+    int  jindamMenuRowAt(int winX, int winY, int winW, int winH); // -1=영역밖
+    bool m_JindamMenuOpen = false;
 public:
 
     void notifyMouseEmulationMode(bool enabled);

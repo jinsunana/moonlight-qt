@@ -1683,6 +1683,100 @@ void Session::jindamReconnect()
     SDL_PushEvent(&event);
 }
 
+// 메뉴 X 영역 폭(픽셀). 메뉴는 오른쪽 가장자리에 붙는다.
+static const int JINDAM_MENU_W = 180;
+static const int JINDAM_MENU_TOP = 60;   // d3d11va 렌더 위치와 동일
+
+void Session::jindamMenuRefresh()
+{
+    QString t;
+    if (!m_JindamMenuOpen) {
+        t = QStringLiteral("\u2630 \ud654\uc9c8");  // ☰ 화질
+    } else {
+        QString codec = jindamCodecName(m_Preferences->videoCodecConfig);
+        t = QStringLiteral(
+            "\u2715 \ub2eb\uae30\n"           // ✕ 닫기
+            "\uc800\ud654\uc9c8\n"            // 저화질
+            "\uc911\ud654\uc9c8\n"            // 중화질
+            "\uace0\ud654\uc9c8\n"            // 고화질
+            "\ucf54\ub371: %1\n"               // 코덱: X
+            "\uc804\uccb4\ud654\uba74")        // 전체화면
+            .arg(codec);
+    }
+    QByteArray b = t.toUtf8();
+    m_OverlayManager.updateOverlayText(Overlay::OverlayJindamMenu, b.constData());
+    m_OverlayManager.setOverlayState(Overlay::OverlayJindamMenu, true);
+}
+
+void Session::jindamMenuSetup()
+{
+    m_JindamMenuOpen = false;
+    jindamMenuRefresh();
+}
+
+int Session::jindamMenuRowAt(int winX, int winY, int winW, int winH)
+{
+    (void)winH;
+    if (winX < winW - JINDAM_MENU_W) {
+        return -1;
+    }
+    int rowH = m_OverlayManager.getOverlayLineSkip(Overlay::OverlayJindamMenu);
+    if (rowH <= 0) rowH = 32;
+    int rows = m_JindamMenuOpen ? 6 : 1;
+    int top = JINDAM_MENU_TOP;
+    if (winY < top || winY >= top + rows * rowH) {
+        return -1;
+    }
+    int row = (winY - top) / rowH;
+    if (row < 0) row = 0;
+    if (row >= rows) row = rows - 1;
+    return row;
+}
+
+bool Session::jindamMenuRegion(int winX, int winY, int winW, int winH)
+{
+    return jindamMenuRowAt(winX, winY, winW, winH) >= 0;
+}
+
+void Session::jindamMenuClick(int winX, int winY, int winW, int winH)
+{
+    int row = jindamMenuRowAt(winX, winY, winW, winH);
+    if (row < 0) {
+        return;
+    }
+    if (!m_JindamMenuOpen) {
+        // 닫힌 상태에서 누르면 연다
+        m_JindamMenuOpen = true;
+        jindamMenuRefresh();
+        return;
+    }
+    switch (row) {
+    case 0: // 닫기
+        m_JindamMenuOpen = false;
+        jindamMenuRefresh();
+        break;
+    case 1:
+        jindamSetQuality(1);
+        break;
+    case 2:
+        jindamSetQuality(2);
+        break;
+    case 3:
+        jindamSetQuality(3);
+        break;
+    case 4:
+        jindamToggleCodec();
+        break;
+    case 5:
+        m_JindamMenuOpen = false;
+        jindamMenuRefresh();
+        toggleFullscreen();
+        break;
+    default:
+        break;
+    }
+}
+
 void Session::notifyMouseEmulationMode(bool enabled)
 {
     m_MouseEmulationRefCount += enabled ? 1 : -1;
@@ -2097,6 +2191,9 @@ void Session::exec()
 
     // Toggle the stats overlay if requested by the user
     m_OverlayManager.setOverlayState(Overlay::OverlayDebug, m_Preferences->showPerformanceOverlay);
+
+    // 진담컴: 오른쪽 화질 메뉴 띄우기
+    jindamMenuSetup();
 
     // Switch to async logging mode when we enter the SDL loop
     StreamUtils::enterAsyncLoggingMode();

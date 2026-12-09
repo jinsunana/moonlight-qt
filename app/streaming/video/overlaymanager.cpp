@@ -19,6 +19,10 @@ OverlayManager::OverlayManager() :
     m_Overlays[OverlayType::OverlayStatusUpdate].color = {0xCC, 0x00, 0x00, 0xFF};
     m_Overlays[OverlayType::OverlayStatusUpdate].fontSize = 36;
 
+    // 진담컴: 화질 메뉴 (오른쪽)
+    m_Overlays[OverlayType::OverlayJindamMenu].color = {0xFF, 0xFF, 0xFF, 0xFF};
+    m_Overlays[OverlayType::OverlayJindamMenu].fontSize = 28;
+
     // While TTF will usually not be initialized here, it is valid for that not to
     // be the case, since Session destruction is deferred and could overlap with
     // the lifetime of a new Session object.
@@ -76,6 +80,21 @@ int OverlayManager::getOverlayMaxTextLength()
 int OverlayManager::getOverlayFontSize(OverlayType type)
 {
     return m_Overlays[type].fontSize;
+}
+
+int OverlayManager::getOverlayLineSkip(OverlayType type)
+{
+    if (m_Overlays[type].font == nullptr) {
+        if (!TTF_WasInit()) {
+            return m_Overlays[type].fontSize + 4;
+        }
+        m_Overlays[type].font = TTF_OpenFontRW(SDL_RWFromConstMem(m_FontData.constData(), m_FontData.size()),
+                                               1, m_Overlays[type].fontSize);
+        if (m_Overlays[type].font == nullptr) {
+            return m_Overlays[type].fontSize + 4;
+        }
+    }
+    return TTF_FontLineSkip(m_Overlays[type].font);
 }
 
 SDL_Surface* OverlayManager::getUpdatedOverlaySurface(OverlayType type)
