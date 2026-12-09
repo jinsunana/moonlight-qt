@@ -6,6 +6,7 @@
 
 #include <Limelight.h>
 #include "SDL_compat.h"
+#include <SDL_ttf.h>
 #include "utils.h"
 
 #ifdef HAVE_FFMPEG
@@ -1684,28 +1685,105 @@ void Session::jindamReconnect()
 }
 
 // 메뉴 X 영역 폭(픽셀). 메뉴는 오른쪽 가장자리에 붙는다.
-static const int JINDAM_MENU_W = 180;
-static const int JINDAM_MENU_TOP = 60;   // d3d11va 렌더 위치와 동일
+// ===== 진담컴: 오른쪽 화질 메뉴 (RePC 스타일 패널) =====
+static const int JINDAM_MENU_TOP = 60;      // d3d11va 렌더 위치와 동일 (창 위에서 60px)
+static const int JINDAM_PANEL_W  = 300;
+static const int JINDAM_HEADER_H = 50;
+static const int JINDAM_ROW_H    = 46;
+static const int JINDAM_BTN_W    = 120;
+static const int JINDAM_BTN_H    = 44;
+static const int JINDAM_ROWS     = 7;        // 저/중/고/H264/H265/전체화면/숨기기
+
+static void jindamBlit(SDL_Surface* dst, TTF_Font* font, const QByteArray& text, int x, int y, SDL_Color col)
+{
+    if (font == nullptr || text.isEmpty()) {
+        return;
+    }
+    SDL_Surface* t = TTF_RenderUTF8_Blended(font, text.constData(), col);
+    if (t == nullptr) {
+        return;
+    }
+    SDL_SetSurfaceBlendMode(t, SDL_BLENDMODE_BLEND);
+    SDL_Rect d = { x, y, t->w, t->h };
+    SDL_BlitSurface(t, nullptr, dst, &d);
+    SDL_FreeSurface(t);
+}
 
 void Session::jindamMenuRefresh()
 {
-    QString t;
-    if (!m_JindamMenuOpen) {
-        t = QStringLiteral("[ \ud654\uc9c8 ]");  // [ 화질 ]
-    } else {
-        QString codec = jindamCodecName(m_Preferences->videoCodecConfig);
-        t = QStringLiteral(
-            "X \ub2eb\uae30\n"              // X 닫기
-            "\uc800\ud654\uc9c8\n"            // 저화질
-            "\uc911\ud654\uc9c8\n"            // 중화질
-            "\uace0\ud654\uc9c8\n"            // 고화질
-            "\ucf54\ub371: %1\n"               // 코덱: X
-            "\uc804\uccb4\ud654\uba74")        // 전체화면
-            .arg(codec);
+    TTF_Font* font = m_OverlayManager.getOverlayFont(Overlay::OverlayJindamMenu);
+    if (font == nullptr) {
+        return;
     }
-    QByteArray b = t.toUtf8();
-    m_OverlayManager.updateOverlayText(Overlay::OverlayJindamMenu, b.constData());
+    int lineH = TTF_FontHeight(font);
+
+    int fps = m_Preferences->fps;
+    int mbps = m_Preferences->bitrateKbps / 1000;
+    int codec = m_Preferences->videoCodecConfig;
+
+    if (!m_JindamMenuOpen) {
+        // 닫힘: 작은 버튼 "화질 ▼"
+        SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, JINDAM_BTN_W, JINDAM_BTN_H, 32, SDL_PIXELFORMAT_ARGB8888);
+        if (!s) return;
+        SDL_FillRect(s, nullptr, SDL_MapRGBA(s->format, 24, 26, 32, 235));
+        SDL_Rect accent = { 0, 0, 4, JINDAM_BTN_H };
+        SDL_FillRect(s, &accent, SDL_MapRGBA(s->format, 59, 130, 246, 255));
+        jindamBlit(s, font, QStringLiteral("화질 ▼").toUtf8(), 18, (JINDAM_BTN_H - lineH) / 2, SDL_Color{230, 235, 245, 255}); // 화질 ▼
+        m_JindamMenuW = JINDAM_BTN_W;
+        m_JindamMenuH = JINDAM_BTN_H;
+        m_OverlayManager.setOverlayState(Overlay::OverlayJindamMenu, true);
+        m_OverlayManager.setCustomOverlaySurface(Overlay::OverlayJindamMenu, s);
+        return;
+    }
+
+    // 열림: 전체 패널
+    int H = JINDAM_HEADER_H + JINDAM_ROWS * JINDAM_ROW_H;
+    SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, JINDAM_PANEL_W, H, 32, SDL_PIXELFORMAT_ARGB8888);
+    if (!s) return;
+    SDL_FillRect(s, nullptr, SDL_MapRGBA(s->format, 22, 24, 30, 236));
+
+    // 헤더: 현재 화질
+    QString codecName = jindamCodecName((StreamingPreferences::VideoCodecConfig)codec);
+    QString header = QStringLiteral("%1fps · %2Mbps · %3").arg(fps).arg(mbps).arg(codecName);
+    jindamBlit(s, font, header.toUtf8(), 16, (JINDAM_HEADER_H - lineH) / 2, SDL_Color{255, 255, 255, 255});
+    SDL_Rect hl = { 0, JINDAM_HEADER_H - 3, JINDAM_PANEL_W, 3 };
+    SDL_FillRect(s, &hl, SDL_MapRGBA(s->format, 59, 130, 246, 255));
+
+    // 현재 활성 행
+    int activeQ = (fps == 30) ? 0 : (mbps >= 15 ? 2 : 1);
+    int activeCodec = (codec == StreamingPreferences::VCC_FORCE_H264) ? 3
+                    : (codec == StreamingPreferences::VCC_FORCE_HEVC) ? 4 : -1;
+
+    const char* rows[JINDAM_ROWS] = {
+        "저비트레이트  30fps / 5Mbps",   // 저비트레이트
+        "중비트레이트  60fps / 10Mbps",  // 중비트레이트
+        "고비트레이트  60fps / 15Mbps",  // 고비트레이트
+        "H.264 (코덱)",                                   // H.264 (코덱)
+        "H.265 (코덱, 끊길 때 변경)", // H.265 (코덱, 끊길 때 변경)
+        "전체화면 / 창모드 전환", // 전체화면 / 창모드 전환
+        "숨기기"                                       // 숨기기
+    };
+
+    for (int i = 0; i < JINDAM_ROWS; i++) {
+        int ry = JINDAM_HEADER_H + i * JINDAM_ROW_H;
+        if (i == activeQ) {
+            SDL_Rect r = { 0, ry, JINDAM_PANEL_W, JINDAM_ROW_H };
+            SDL_FillRect(s, &r, SDL_MapRGBA(s->format, 59, 130, 246, 70));
+        }
+        if (i == activeCodec) {
+            SDL_Rect r = { 0, ry, JINDAM_PANEL_W, JINDAM_ROW_H };
+            SDL_FillRect(s, &r, SDL_MapRGBA(s->format, 34, 150, 80, 90));
+        }
+        SDL_Rect div = { 12, ry, JINDAM_PANEL_W - 24, 1 };
+        SDL_FillRect(s, &div, SDL_MapRGBA(s->format, 255, 255, 255, 28));
+        SDL_Color col = (i == 6) ? SDL_Color{150, 160, 175, 255} : SDL_Color{232, 236, 245, 255};
+        jindamBlit(s, font, QByteArray(rows[i]), 16, ry + (JINDAM_ROW_H - lineH) / 2, col);
+    }
+
+    m_JindamMenuW = JINDAM_PANEL_W;
+    m_JindamMenuH = H;
     m_OverlayManager.setOverlayState(Overlay::OverlayJindamMenu, true);
+    m_OverlayManager.setCustomOverlaySurface(Overlay::OverlayJindamMenu, s);
 }
 
 void Session::jindamMenuSetup()
@@ -1714,63 +1792,75 @@ void Session::jindamMenuSetup()
     jindamMenuRefresh();
 }
 
+// 반환: -1 영역밖 / -2 헤더(동작없음) / 0~6 행 / -3 닫힘버튼
 int Session::jindamMenuRowAt(int winX, int winY, int winW, int winH)
 {
     (void)winH;
-    if (winX < winW - JINDAM_MENU_W) {
+    if (m_JindamMenuW <= 0) {
         return -1;
     }
-    int rowH = m_OverlayManager.getOverlayLineSkip(Overlay::OverlayJindamMenu);
-    if (rowH <= 0) rowH = 32;
-    int rows = m_JindamMenuOpen ? 6 : 1;
+    int left = winW - m_JindamMenuW;
     int top = JINDAM_MENU_TOP;
-    if (winY < top || winY >= top + rows * rowH) {
+    if (winX < left || winY < top || winY >= top + m_JindamMenuH) {
         return -1;
     }
-    int row = (winY - top) / rowH;
+    if (!m_JindamMenuOpen) {
+        return -3; // 닫힘 버튼
+    }
+    if (winY < top + JINDAM_HEADER_H) {
+        return -2; // 헤더
+    }
+    int row = (winY - top - JINDAM_HEADER_H) / JINDAM_ROW_H;
     if (row < 0) row = 0;
-    if (row >= rows) row = rows - 1;
+    if (row >= JINDAM_ROWS) row = JINDAM_ROWS - 1;
     return row;
 }
 
 bool Session::jindamMenuRegion(int winX, int winY, int winW, int winH)
 {
-    return jindamMenuRowAt(winX, winY, winW, winH) >= 0;
+    return jindamMenuRowAt(winX, winY, winW, winH) != -1;
 }
 
 void Session::jindamMenuClick(int winX, int winY, int winW, int winH)
 {
     int row = jindamMenuRowAt(winX, winY, winW, winH);
-    if (row < 0) {
-        return;
+    if (row == -1 || row == -2) {
+        return; // 영역밖 또는 헤더
     }
-    if (!m_JindamMenuOpen) {
-        // 닫힌 상태에서 누르면 연다
+    if (row == -3) {
+        // 닫힘 버튼 → 연다
         m_JindamMenuOpen = true;
         jindamMenuRefresh();
         return;
     }
     switch (row) {
-    case 0: // 닫기
-        m_JindamMenuOpen = false;
-        jindamMenuRefresh();
+    case 0: jindamSetQuality(1); break;   // 저
+    case 1: jindamSetQuality(2); break;   // 중
+    case 2: jindamSetQuality(3); break;   // 고
+    case 3: // H.264
+        if (m_Preferences->videoCodecConfig != StreamingPreferences::VCC_FORCE_H264) {
+            m_Preferences->videoCodecConfig = StreamingPreferences::VCC_FORCE_H264;
+            m_Preferences->save();
+            jindamStatusOverlay(QStringLiteral("코덱 H.264 · 다시 연결 중..."));
+            jindamReconnect();
+        }
         break;
-    case 1:
-        jindamSetQuality(1);
+    case 4: // H.265
+        if (m_Preferences->videoCodecConfig != StreamingPreferences::VCC_FORCE_HEVC) {
+            m_Preferences->videoCodecConfig = StreamingPreferences::VCC_FORCE_HEVC;
+            m_Preferences->save();
+            jindamStatusOverlay(QStringLiteral("코덱 H.265 · 다시 연결 중..."));
+            jindamReconnect();
+        }
         break;
-    case 2:
-        jindamSetQuality(2);
-        break;
-    case 3:
-        jindamSetQuality(3);
-        break;
-    case 4:
-        jindamToggleCodec();
-        break;
-    case 5:
+    case 5: // 전체화면
         m_JindamMenuOpen = false;
         jindamMenuRefresh();
         toggleFullscreen();
+        break;
+    case 6: // 숨기기
+        m_JindamMenuOpen = false;
+        jindamMenuRefresh();
         break;
     default:
         break;

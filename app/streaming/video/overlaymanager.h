@@ -38,6 +38,8 @@ public:
     SDL_Color getOverlayColor(OverlayType type);
     int getOverlayFontSize(OverlayType type);
     int getOverlayLineSkip(OverlayType type);
+    TTF_Font* getOverlayFont(OverlayType type);          // 진담컴: 메뉴 그리기용 폰트
+    void setCustomOverlaySurface(OverlayType type, SDL_Surface* surface); // 진담컴: 완성된 이미지 주입
     SDL_Surface* getUpdatedOverlaySurface(OverlayType type);
 
     void setOverlayRenderer(IOverlayRenderer* renderer);

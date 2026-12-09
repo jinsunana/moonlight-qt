@@ -82,6 +82,26 @@ int OverlayManager::getOverlayFontSize(OverlayType type)
     return m_Overlays[type].fontSize;
 }
 
+TTF_Font* OverlayManager::getOverlayFont(OverlayType type)
+{
+    if (!TTF_WasInit()) {
+        return nullptr;
+    }
+    return openOverlayFont(type);
+}
+
+void OverlayManager::setCustomOverlaySurface(OverlayType type, SDL_Surface* surface)
+{
+    QReadLocker lock(&m_OverlayRendererLock);
+    SDL_Surface* old = (SDL_Surface*)SDL_AtomicSetPtr((void**)&m_Overlays[type].surface, surface);
+    if (old != nullptr) {
+        SDL_FreeSurface(old);
+    }
+    if (m_Renderer != nullptr) {
+        m_Renderer->notifyOverlayUpdated(type);
+    }
+}
+
 int OverlayManager::getOverlayLineSkip(OverlayType type)
 {
     if (!TTF_WasInit()) {

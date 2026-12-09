@@ -186,6 +186,8 @@ private:
     void jindamMenuRefresh();
     int  jindamMenuRowAt(int winX, int winY, int winW, int winH); // -1=영역밖
     bool m_JindamMenuOpen = false;
+    int  m_JindamMenuW = 0;
+    int  m_JindamMenuH = 0;
 public:
 
     void notifyMouseEmulationMode(bool enabled);
