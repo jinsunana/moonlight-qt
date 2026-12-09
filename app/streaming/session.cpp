@@ -1691,11 +1691,11 @@ void Session::jindamMenuRefresh()
 {
     QString t;
     if (!m_JindamMenuOpen) {
-        t = QStringLiteral("\u2630 \ud654\uc9c8");  // ☰ 화질
+        t = QStringLiteral("[ \ud654\uc9c8 ]");  // [ 화질 ]
     } else {
         QString codec = jindamCodecName(m_Preferences->videoCodecConfig);
         t = QStringLiteral(
-            "\u2715 \ub2eb\uae30\n"           // ✕ 닫기
+            "X \ub2eb\uae30\n"              // X 닫기
             "\uc800\ud654\uc9c8\n"            // 저화질
             "\uc911\ud654\uc9c8\n"            // 중화질
             "\uace0\ud654\uc9c8\n"            // 고화질

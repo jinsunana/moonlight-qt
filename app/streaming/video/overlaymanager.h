@@ -44,6 +44,7 @@ public:
 
 private:
     void notifyOverlayUpdated(OverlayType type);
+    TTF_Font* openOverlayFont(OverlayType type);
     SDL_Surface* RenderTextOutlinedWrapped(TTF_Font* font, const char* text, SDL_Color textColor, SDL_Color outlineColor, int outlineWidth, int wrapWidth);
 
     struct {

@@ -84,15 +84,11 @@ int OverlayManager::getOverlayFontSize(OverlayType type)
 
 int OverlayManager::getOverlayLineSkip(OverlayType type)
 {
-    if (m_Overlays[type].font == nullptr) {
-        if (!TTF_WasInit()) {
-            return m_Overlays[type].fontSize + 4;
-        }
-        m_Overlays[type].font = TTF_OpenFontRW(SDL_RWFromConstMem(m_FontData.constData(), m_FontData.size()),
-                                               1, m_Overlays[type].fontSize);
-        if (m_Overlays[type].font == nullptr) {
-            return m_Overlays[type].fontSize + 4;
-        }
+    if (!TTF_WasInit()) {
+        return m_Overlays[type].fontSize + 4;
+    }
+    if (openOverlayFont(type) == nullptr) {
+        return m_Overlays[type].fontSize + 4;
     }
     return TTF_FontLineSkip(m_Overlays[type].font);
 }
@@ -136,8 +132,45 @@ SDL_Color OverlayManager::getOverlayColor(OverlayType type)
 
 void OverlayManager::setOverlayRenderer(IOverlayRenderer* renderer)
 {
-    QWriteLocker lock(&m_OverlayRendererLock);
-    m_Renderer = renderer;
+    {
+        QWriteLocker lock(&m_OverlayRendererLock);
+        m_Renderer = renderer;
+    }
+    // 렌더러가 새로 붙으면 이미 켜져 있던 오버레이를 다시 그린다
+    if (renderer != nullptr) {
+        for (int i = 0; i < Overlay::OverlayMax; i++) {
+            if (m_Overlays[i].enabled && m_Overlays[i].text[0] != '\0') {
+                notifyOverlayUpdated((OverlayType)i);
+            }
+        }
+    }
+}
+
+// 진담컴 메뉴는 한글 폰트가 필요 (ModeSeven은 한글 없음)
+TTF_Font* OverlayManager::openOverlayFont(OverlayType type)
+{
+    if (m_Overlays[type].font != nullptr) {
+        return m_Overlays[type].font;
+    }
+    if (type == Overlay::OverlayJindamMenu) {
+        const char* kfonts[] = {
+            "C:\\Windows\\Fonts\\malgun.ttf",
+            "C:\\Windows\\Fonts\\malgunsl.ttf",
+            "C:\\Windows\\Fonts\\gulim.ttc",
+            "C:\\Windows\\Fonts\\batang.ttc"
+        };
+        for (const char* f : kfonts) {
+            m_Overlays[type].font = TTF_OpenFont(f, m_Overlays[type].fontSize);
+            if (m_Overlays[type].font != nullptr) {
+                return m_Overlays[type].font;
+            }
+        }
+    }
+    if (!m_FontData.isEmpty()) {
+        m_Overlays[type].font = TTF_OpenFontRW(SDL_RWFromConstMem(m_FontData.constData(), m_FontData.size()),
+                                               1, m_Overlays[type].fontSize);
+    }
+    return m_Overlays[type].font;
 }
 
 void OverlayManager::notifyOverlayUpdated(OverlayType type)
@@ -149,25 +182,10 @@ void OverlayManager::notifyOverlayUpdated(OverlayType type)
     }
 
     // Construct the required font to render the overlay
-    if (m_Overlays[type].font == nullptr) {
-        if (m_FontData.isEmpty()) {
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
-                         "SDL overlay font failed to load");
-            return;
-        }
-
-        // m_FontData must stay around until the font is closed
-        m_Overlays[type].font = TTF_OpenFontRW(SDL_RWFromConstMem(m_FontData.constData(), m_FontData.size()),
-                                               1,
-                                               m_Overlays[type].fontSize);
-        if (m_Overlays[type].font == nullptr) {
-            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
-                        "TTF_OpenFont() failed: %s",
-                        TTF_GetError());
-
-            // Can't proceed without a font
-            return;
-        }
+    if (openOverlayFont(type) == nullptr) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                     "SDL overlay font failed to load");
+        return;
     }
 
     // Exchange the old surface with the new one
