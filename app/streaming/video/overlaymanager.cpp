@@ -156,12 +156,16 @@ void OverlayManager::setOverlayRenderer(IOverlayRenderer* renderer)
         QWriteLocker lock(&m_OverlayRendererLock);
         m_Renderer = renderer;
     }
-    // 렌더러가 새로 붙으면 이미 켜져 있던 오버레이를 다시 그린다
+    // 렌더러가 새로 붙으면 이미 켜져 있던 (글자) 오버레이를 다시 그린다
     if (renderer != nullptr) {
         for (int i = 0; i < Overlay::OverlayMax; i++) {
             if (m_Overlays[i].enabled && m_Overlays[i].text[0] != '\0') {
                 notifyOverlayUpdated((OverlayType)i);
             }
+        }
+        // 진담컴: 커스텀 이미지 메뉴 등은 콜백으로 다시 그림
+        if (m_RendererAttachedCb) {
+            m_RendererAttachedCb();
         }
     }
 }

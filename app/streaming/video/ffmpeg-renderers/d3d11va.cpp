@@ -1197,9 +1197,9 @@ bool D3D11VARenderer::createOverlayVertexBuffer(Overlay::OverlayType type, int w
         renderRect.y = m_DisplayHeight - height;
     }
     else if (type == Overlay::OverlayJindamMenu) {
-        // 진담컴 화질 메뉴: 오른쪽, 위에서 60px 아래 (hit-test와 맞춤)
-        renderRect.x = m_DisplayWidth - width;
-        renderRect.y = m_DisplayHeight - 60 - height;
+        // 진담컴 화질 메뉴: 가운데, 맨 위 (hit-test와 맞춤)
+        renderRect.x = (m_DisplayWidth - width) / 2;
+        renderRect.y = m_DisplayHeight - height - 4;
     }
 
     renderRect.w = width;

@@ -1686,12 +1686,10 @@ void Session::jindamReconnect()
 
 // 메뉴 X 영역 폭(픽셀). 메뉴는 오른쪽 가장자리에 붙는다.
 // ===== 진담컴: 오른쪽 화질 메뉴 (RePC 스타일 패널) =====
-static const int JINDAM_MENU_TOP = 60;      // d3d11va 렌더 위치와 동일 (창 위에서 60px)
+static const int JINDAM_MENU_TOP = 4;       // d3d11va 렌더 위치와 동일 (맨 위 4px)
 static const int JINDAM_PANEL_W  = 300;
 static const int JINDAM_HEADER_H = 50;
 static const int JINDAM_ROW_H    = 46;
-static const int JINDAM_BTN_W    = 120;
-static const int JINDAM_BTN_H    = 44;
 static const int JINDAM_ROWS     = 7;        // 저/중/고/H264/H265/전체화면/숨기기
 
 static void jindamBlit(SDL_Surface* dst, TTF_Font* font, const QByteArray& text, int x, int y, SDL_Color col)
@@ -1722,15 +1720,14 @@ void Session::jindamMenuRefresh()
     int codec = m_Preferences->videoCodecConfig;
 
     if (!m_JindamMenuOpen) {
-        // 닫힘: 작은 버튼 "화질 ▼"
-        SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, JINDAM_BTN_W, JINDAM_BTN_H, 32, SDL_PIXELFORMAT_ARGB8888);
+        // 닫힘: 가운데 위쪽 작은 삼각바 ▼
+        const int BW = 70, BH = 20;
+        SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, BW, BH, 32, SDL_PIXELFORMAT_ARGB8888);
         if (!s) return;
-        SDL_FillRect(s, nullptr, SDL_MapRGBA(s->format, 24, 26, 32, 235));
-        SDL_Rect accent = { 0, 0, 4, JINDAM_BTN_H };
-        SDL_FillRect(s, &accent, SDL_MapRGBA(s->format, 59, 130, 246, 255));
-        jindamBlit(s, font, QStringLiteral("화질 ▼").toUtf8(), 18, (JINDAM_BTN_H - lineH) / 2, SDL_Color{230, 235, 245, 255}); // 화질 ▼
-        m_JindamMenuW = JINDAM_BTN_W;
-        m_JindamMenuH = JINDAM_BTN_H;
+        SDL_FillRect(s, nullptr, SDL_MapRGBA(s->format, 24, 26, 32, 205));
+        jindamBlit(s, font, QByteArray("▼"), (BW - 14) / 2, (BH - lineH) / 2, SDL_Color{235, 238, 245, 255});
+        m_JindamMenuW = BW;
+        m_JindamMenuH = BH;
         m_OverlayManager.setOverlayState(Overlay::OverlayJindamMenu, true);
         m_OverlayManager.setCustomOverlaySurface(Overlay::OverlayJindamMenu, s);
         return;
@@ -1789,6 +1786,8 @@ void Session::jindamMenuRefresh()
 void Session::jindamMenuSetup()
 {
     m_JindamMenuOpen = false;
+    // 렌더러가 (재)연결될 때마다 메뉴를 다시 그린다
+    m_OverlayManager.setRendererAttachedCallback([this]() { jindamMenuRefresh(); });
     jindamMenuRefresh();
 }
 
@@ -1799,9 +1798,10 @@ int Session::jindamMenuRowAt(int winX, int winY, int winW, int winH)
     if (m_JindamMenuW <= 0) {
         return -1;
     }
-    int left = winW - m_JindamMenuW;
+    int left = (winW - m_JindamMenuW) / 2;
+    int right = left + m_JindamMenuW;
     int top = JINDAM_MENU_TOP;
-    if (winX < left || winY < top || winY >= top + m_JindamMenuH) {
+    if (winX < left || winX >= right || winY < top || winY >= top + m_JindamMenuH) {
         return -1;
     }
     if (!m_JindamMenuOpen) {
