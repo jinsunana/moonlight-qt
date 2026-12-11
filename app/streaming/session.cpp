@@ -1684,28 +1684,20 @@ void Session::jindamReconnect()
     SDL_PushEvent(&event);
 }
 
-// ===== 진담컴: 가운데 위 화질 메뉴 =====
-static const int JINDAM_MENU_TOP = 4;       // d3d11va 렌더 위치와 동일 (맨 위 4px)
-static const int JINDAM_PANEL_W  = 360;
-static const int JINDAM_HEADER_H = 60;
-static const int JINDAM_ROW_H    = 50;
-static const int JINDAM_GAP_H    = 10;       // 그룹 사이 간격
-static const int JINDAM_FOOT_H   = 46;       // 닫기 영역
-static const int JINDAM_RADIUS   = 16;
-static const int JINDAM_ROWS     = 6;        // 저/표준/고/H264/H265/전체화면 (닫기는 푸터=행 6)
+// ===== 진담컴: 상단 미니 툴바 (Parsec 스타일) =====
+static const int JINDAM_MENU_TOP = 4;   // 화면 맨 위에서 4px
+static const int JINDAM_PAD_V    = 10;  // 세로 여백
+static const int JINDAM_EDGE     = 10;  // 좌우 끝 여백
+static const int JINDAM_SEGPAD   = 14;  // 세그먼트 버튼 좌우 여백
+static const int JINDAM_GAP      = 6;   // 요소 사이 간격
 
-// 행 y좌표를 계산 (refresh와 hit-test가 똑같이 쓴다). 반환: 전체 높이
-static int jindamRowLayout(int* ry, int& footY)
-{
-    int y = JINDAM_HEADER_H;
-    for (int i = 0; i < JINDAM_ROWS; i++) {
-        if (i == 3 || i == 5) y += JINDAM_GAP_H; // 코덱, 화면 그룹 앞 간격
-        ry[i] = y;
-        y += JINDAM_ROW_H;
-    }
-    footY = y + JINDAM_GAP_H;
-    return footY + JINDAM_FOOT_H;
-}
+// 색
+static const SDL_Color JC_BAR   = {17, 20, 28, 240};
+static const SDL_Color JC_GROUP = {255, 255, 255, 14};
+static const SDL_Color JC_BLUE  = {59, 130, 246, 255};
+static const SDL_Color JC_GREEN = {34, 197, 94, 255};
+static const SDL_Color JC_SUB   = {150, 163, 184, 255};
+static const SDL_Color JC_INK   = {232, 237, 245, 255};
 
 // 텍스트를 그리고 그 폭을 돌려준다
 static int jindamBlit(SDL_Surface* dst, TTF_Font* font, const QByteArray& text, int x, int y, SDL_Color col)
@@ -1725,53 +1717,38 @@ static int jindamBlit(SDL_Surface* dst, TTF_Font* font, const QByteArray& text, 
     return w;
 }
 
-// 모서리를 둥글게: 반지름 밖 모서리 픽셀을 투명하게
-static void jindamRoundCorners(SDL_Surface* s, int rad)
+static int jindamTextW(TTF_Font* font, const char* t)
 {
-    if (rad <= 0 || s->format->BytesPerPixel != 4) return;
-    Uint32* px = (Uint32*)s->pixels;
-    int pitch = s->pitch / 4;
-    int w = s->w, h = s->h;
-    for (int cy = 0; cy < rad; cy++) {
-        for (int cx = 0; cx < rad; cx++) {
-            int dx = rad - 1 - cx, dy = rad - 1 - cy;
-            if (dx * dx + dy * dy > rad * rad) {
-                px[cy * pitch + cx] = 0;
-                px[cy * pitch + (w - 1 - cx)] = 0;
-                px[(h - 1 - cy) * pitch + cx] = 0;
-                px[(h - 1 - cy) * pitch + (w - 1 - cx)] = 0;
-            }
-        }
-    }
+    int w = 0; TTF_SizeUTF8(font, t, &w, nullptr); return w;
 }
 
-// 사각형에 색을 "덧칠"(알파 합성). SDL_FillRect는 블렌딩을 안 해서 직접 합성한다.
-static void jindamFillBlend(SDL_Surface* s, SDL_Rect rect, SDL_Color c)
+// 사각형에 색을 "덧칠"(알파 합성). rad>0이면 모서리를 둥글게.
+static void jindamRoundRectBlend(SDL_Surface* s, int rx, int ry, int rw, int rh, int rad, SDL_Color c)
 {
     if (s->format->BytesPerPixel != 4) return;
     Uint32* px = (Uint32*)s->pixels;
     int pitch = s->pitch / 4;
-    int x0 = qMax(0, rect.x), y0 = qMax(0, rect.y);
-    int x1 = qMin(s->w, rect.x + rect.w), y1 = qMin(s->h, rect.y + rect.h);
     float a = c.a / 255.0f;
-    for (int y = y0; y < y1; y++) {
-        for (int x = x0; x < x1; x++) {
+    for (int y = 0; y < rh; y++) {
+        int py = ry + y;
+        if (py < 0 || py >= s->h) continue;
+        for (int x = 0; x < rw; x++) {
+            int pxx = rx + x;
+            if (pxx < 0 || pxx >= s->w) continue;
+            if (rad > 0) {
+                int ex = (x < rad) ? (rad - 1 - x) : (x >= rw - rad ? x - (rw - rad) : -1);
+                int ey = (y < rad) ? (rad - 1 - y) : (y >= rh - rad ? y - (rh - rad) : -1);
+                if (ex >= 0 && ey >= 0 && ex * ex + ey * ey > rad * rad) continue;
+            }
             Uint8 dr, dg, db, da;
-            SDL_GetRGBA(px[y * pitch + x], s->format, &dr, &dg, &db, &da);
+            SDL_GetRGBA(px[py * pitch + pxx], s->format, &dr, &dg, &db, &da);
             Uint8 nr = (Uint8)(c.r * a + dr * (1 - a));
             Uint8 ng = (Uint8)(c.g * a + dg * (1 - a));
             Uint8 nb = (Uint8)(c.b * a + db * (1 - a));
             Uint8 na = (Uint8)qMin(255.0f, c.a + da * (1 - a));
-            px[y * pitch + x] = SDL_MapRGBA(s->format, nr, ng, nb, na);
+            px[py * pitch + pxx] = SDL_MapRGBA(s->format, nr, ng, nb, na);
         }
     }
-}
-
-// 왼쪽 세로 강조 막대
-static void jindamAccentBar(SDL_Surface* s, int y, int rowH, SDL_Color c)
-{
-    SDL_Rect bar = { 14, y + 11, 4, rowH - 22 };
-    jindamFillBlend(s, bar, c);
 }
 
 void Session::jindamMenuRefresh()
@@ -1781,108 +1758,121 @@ void Session::jindamMenuRefresh()
         return;
     }
     int lineH = TTF_FontHeight(font);
+    int barH = lineH + JINDAM_PAD_V * 2;
 
     int fps = m_Preferences->fps;
     int mbps = m_Preferences->bitrateKbps / 1000;
     int codec = m_Preferences->videoCodecConfig;
 
     if (!m_JindamMenuOpen) {
-        // 닫힘: 가운데 위쪽 작은 알약 모양 "화질 ▾" (마우스 올리면 밝아짐)
-        const int BW = 92, BH = 28;
+        // 닫힘: 작은 "설정" 알약. 올리면 밝아짐
         bool hot = (m_JindamMenuHover == -3);
+        int tw = jindamTextW(font, "설정");
+        int BW = tw + 34, BH = barH;
         SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, BW, BH, 32, SDL_PIXELFORMAT_ARGB8888);
         if (!s) return;
-        SDL_FillRect(s, nullptr, hot ? SDL_MapRGBA(s->format, 59, 130, 246, 238)
-                                     : SDL_MapRGBA(s->format, 22, 25, 34, 214));
-        QByteArray pill("화질 ▾");
-        int tw = 0; TTF_SizeUTF8(font, pill.constData(), &tw, nullptr);
-        jindamBlit(s, font, pill, (BW - tw) / 2, (BH - lineH) / 2 - 1,
-                   hot ? SDL_Color{255, 255, 255, 255} : SDL_Color{225, 232, 245, 255});
-        jindamRoundCorners(s, BH / 2);
+        SDL_FillRect(s, nullptr, 0);
+        jindamRoundRectBlend(s, 0, 0, BW, BH, BH / 2, hot ? JC_BLUE : JC_BAR);
+        jindamBlit(s, font, QByteArray("설정"), (BW - tw) / 2, JINDAM_PAD_V,
+                   hot ? SDL_Color{255, 255, 255, 255} : JC_INK);
         m_JindamMenuW = BW;
         m_JindamMenuH = BH;
+        m_JindamZoneCount = 0;
         m_OverlayManager.setOverlayState(Overlay::OverlayJindamMenu, true);
         m_OverlayManager.setCustomOverlaySurface(Overlay::OverlayJindamMenu, s);
         return;
     }
 
-    // 현재 활성 행
-    int activeQ = (fps == 30) ? 0 : (mbps >= 15 ? 2 : 1);
+    int activeQ = (fps == 30) ? 0 : (mbps >= 15 ? 2 : 1);  // 0 저 1 표준 2 고
     int activeCodec = (codec == StreamingPreferences::VCC_FORCE_H264) ? 3
                     : (codec == StreamingPreferences::VCC_FORCE_HEVC) ? 4 : -1;
 
-    // 각 행의 메인 라벨 / 보조 설명
-    struct Row { const char* label; const char* sub; };
-    const Row rows[JINDAM_ROWS] = {
-        { "저화질",        "30fps · 5Mbps" },
-        { "표준화질",      "60fps · 10Mbps" },
-        { "고화질",        "60fps · 15Mbps" },
-        { "H.264",         "기본 · 호환" },
-        { "H.265",         "끊길 때" },
-        { "전체화면 전환", "" },
-    };
+    const char* qLabel[3] = { "부드럽게", "표준", "고화질" };
+    const char* cLabel[2] = { "H.264", "H.265" };
+    const char* fLabel[2] = { "전체화면", "닫기" };  // 5 전체화면, 6 닫기
 
-    int ry[JINDAM_ROWS];
-    int footY;
-    int H = jindamRowLayout(ry, footY);
+    int segH = barH - 12;
+    int qBtnW[3], cBtnW[2], fBtnW[2];
+    int qGroupW = JINDAM_GAP, cGroupW = JINDAM_GAP;
+    for (int i = 0; i < 3; i++) { qBtnW[i] = jindamTextW(font, qLabel[i]) + JINDAM_SEGPAD * 2; qGroupW += qBtnW[i] + JINDAM_GAP; }
+    for (int i = 0; i < 2; i++) { cBtnW[i] = jindamTextW(font, cLabel[i]) + JINDAM_SEGPAD * 2; cGroupW += cBtnW[i] + JINDAM_GAP; }
+    for (int i = 0; i < 2; i++) { fBtnW[i] = jindamTextW(font, fLabel[i]) + JINDAM_SEGPAD * 2; }
 
-    SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, JINDAM_PANEL_W, H, 32, SDL_PIXELFORMAT_ARGB8888);
+    int W = JINDAM_EDGE
+          + qGroupW + JINDAM_GAP + cGroupW
+          + JINDAM_GAP + 1 + JINDAM_GAP
+          + fBtnW[0] + JINDAM_GAP + fBtnW[1]
+          + JINDAM_EDGE;
+
+    SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, W, barH, 32, SDL_PIXELFORMAT_ARGB8888);
     if (!s) return;
-    SDL_FillRect(s, nullptr, SDL_MapRGBA(s->format, 18, 20, 27, 244));
+    SDL_FillRect(s, nullptr, 0);
+    jindamRoundRectBlend(s, 0, 0, W, barH, barH / 2, JC_BAR);
 
-    // 헤더: 현재 상태
-    QString codecName = jindamCodecName((StreamingPreferences::VideoCodecConfig)codec);
-    jindamBlit(s, font, QByteArray("현재"), 20, 12, SDL_Color{120, 130, 150, 255});
-    QString header = QStringLiteral("%1fps · %2Mbps · %3").arg(fps).arg(mbps).arg(codecName);
-    jindamBlit(s, font, header.toUtf8(), 20, 12 + lineH - 6, SDL_Color{255, 255, 255, 255});
-
-    for (int i = 0; i < JINDAM_ROWS; i++) {
-        bool hover = (m_JindamMenuHover == i);
-        bool isQ = (i == activeQ);
-        bool isC = (i == activeCodec);
-        SDL_Rect r = { 8, ry[i], JINDAM_PANEL_W - 16, JINDAM_ROW_H };
-
-        // 배경: 활성 > 호버 순으로 색을 덧칠
-        if (isQ)      jindamFillBlend(s, r, SDL_Color{59, 130, 246, (Uint8)(hover ? 95 : 60)});
-        else if (isC) jindamFillBlend(s, r, SDL_Color{34, 170, 95, (Uint8)(hover ? 110 : 72)});
-        else if (hover) jindamFillBlend(s, r, SDL_Color{255, 255, 255, 26});
-
-        // 왼쪽 강조 막대
-        if (isQ)       jindamAccentBar(s, ry[i], JINDAM_ROW_H, SDL_Color{59, 130, 246, 255});
-        else if (isC)  jindamAccentBar(s, ry[i], JINDAM_ROW_H, SDL_Color{34, 190, 110, 255});
-        else if (hover) jindamAccentBar(s, ry[i], JINDAM_ROW_H, SDL_Color{150, 165, 190, 220});
-
-        int ty = ry[i] + (JINDAM_ROW_H - lineH) / 2;
-        SDL_Color main = (isQ || isC) ? SDL_Color{255, 255, 255, 255} : SDL_Color{228, 233, 243, 255};
-        int lx = jindamBlit(s, font, QByteArray(rows[i].label), 30, ty, main);
-        if (rows[i].sub[0]) {
-            jindamBlit(s, font, QByteArray(rows[i].sub), 30 + lx + 14, ty, SDL_Color{138, 148, 166, 255});
+    m_JindamZoneCount = 0;
+    auto addZone = [&](int zx, int zw, int act) {
+        if (m_JindamZoneCount < 12) {
+            m_JindamZoneX[m_JindamZoneCount] = zx;
+            m_JindamZoneW[m_JindamZoneCount] = zw;
+            m_JindamZoneAct[m_JindamZoneCount] = act;
+            m_JindamZoneCount++;
         }
-        // 현재 선택 표시: 오른쪽 체크
-        if (isQ || isC) {
-            jindamBlit(s, font, QByteArray("✓"), JINDAM_PANEL_W - 40, ty,
-                       isQ ? SDL_Color{120, 170, 255, 255} : SDL_Color{90, 215, 140, 255});
-        }
-    }
+    };
+    int ty = (barH - lineH) / 2;
+    int x = JINDAM_EDGE;
 
-    // 닫기 (푸터): 위에 얇은 구분선 + 가운데 글자
-    SDL_Rect sep = { 16, footY - JINDAM_GAP_H / 2, JINDAM_PANEL_W - 32, 1 };
-    jindamFillBlend(s, sep, SDL_Color{255, 255, 255, 30});
+    // 품질 그룹
+    jindamRoundRectBlend(s, x, 6, qGroupW, segH, segH / 2, JC_GROUP);
     {
-        bool hover = (m_JindamMenuHover == 6);
-        SDL_Rect r = { 8, footY, JINDAM_PANEL_W - 16, JINDAM_FOOT_H };
-        if (hover) jindamFillBlend(s, r, SDL_Color{255, 255, 255, 24});
-        // 가운데 정렬
-        QByteArray closeTxt("✕ 닫기");
-        int tw = 0; TTF_SizeUTF8(font, closeTxt.constData(), &tw, nullptr);
-        jindamBlit(s, font, closeTxt, (JINDAM_PANEL_W - tw) / 2, footY + (JINDAM_FOOT_H - lineH) / 2,
-                   hover ? SDL_Color{235, 238, 245, 255} : SDL_Color{150, 160, 175, 255});
+        int bx = x + JINDAM_GAP;
+        for (int i = 0; i < 3; i++) {
+            bool on = (i == activeQ), hover = (m_JindamMenuHover == i);
+            if (on)         jindamRoundRectBlend(s, bx, 6, qBtnW[i], segH, segH / 2, JC_BLUE);
+            else if (hover) jindamRoundRectBlend(s, bx, 6, qBtnW[i], segH, segH / 2, SDL_Color{255,255,255,22});
+            int w = jindamTextW(font, qLabel[i]);
+            jindamBlit(s, font, QByteArray(qLabel[i]), bx + (qBtnW[i] - w) / 2, ty,
+                       on ? SDL_Color{255,255,255,255} : (hover ? JC_INK : JC_SUB));
+            addZone(bx, qBtnW[i], i);
+            bx += qBtnW[i] + JINDAM_GAP;
+        }
+    }
+    x += qGroupW + JINDAM_GAP;
+
+    // 코덱 그룹
+    jindamRoundRectBlend(s, x, 6, cGroupW, segH, segH / 2, JC_GROUP);
+    {
+        int bx = x + JINDAM_GAP;
+        for (int i = 0; i < 2; i++) {
+            int act = 3 + i;
+            bool on = (act == activeCodec), hover = (m_JindamMenuHover == act);
+            if (on)         jindamRoundRectBlend(s, bx, 6, cBtnW[i], segH, segH / 2, JC_GREEN);
+            else if (hover) jindamRoundRectBlend(s, bx, 6, cBtnW[i], segH, segH / 2, SDL_Color{255,255,255,22});
+            int w = jindamTextW(font, cLabel[i]);
+            jindamBlit(s, font, QByteArray(cLabel[i]), bx + (cBtnW[i] - w) / 2, ty,
+                       on ? SDL_Color{255,255,255,255} : (hover ? JC_INK : JC_SUB));
+            addZone(bx, cBtnW[i], act);
+            bx += cBtnW[i] + JINDAM_GAP;
+        }
+    }
+    x += cGroupW + JINDAM_GAP;
+
+    // 구분선
+    jindamRoundRectBlend(s, x, 10, 1, barH - 20, 0, SDL_Color{255,255,255,36});
+    x += 1 + JINDAM_GAP;
+
+    // 전체화면 / 닫기
+    for (int i = 0; i < 2; i++) {
+        int act = 5 + i;
+        bool hover = (m_JindamMenuHover == act);
+        if (hover) jindamRoundRectBlend(s, x, 6, fBtnW[i], segH, segH / 2, SDL_Color{255,255,255,24});
+        int w = jindamTextW(font, fLabel[i]);
+        jindamBlit(s, font, QByteArray(fLabel[i]), x + (fBtnW[i] - w) / 2, ty, hover ? JC_INK : JC_SUB);
+        addZone(x, fBtnW[i], act);
+        x += fBtnW[i] + JINDAM_GAP;
     }
 
-    jindamRoundCorners(s, JINDAM_RADIUS);
-
-    m_JindamMenuW = JINDAM_PANEL_W;
-    m_JindamMenuH = H;
+    m_JindamMenuW = W;
+    m_JindamMenuH = barH;
     m_OverlayManager.setOverlayState(Overlay::OverlayJindamMenu, true);
     m_OverlayManager.setCustomOverlaySurface(Overlay::OverlayJindamMenu, s);
 }
@@ -1908,7 +1898,7 @@ void Session::jindamMenuSetup()
     jindamMenuRefresh();
 }
 
-// 반환: -1 영역밖 / -2 헤더(동작없음) / 0~6 행 / -3 닫힘버튼
+// 반환: -1 영역밖 / -2 툴바 안 빈 곳(동작없음) / 0~6 버튼 / -3 닫힘 아이콘
 int Session::jindamMenuRowAt(int winX, int winY, int winW, int winH)
 {
     (void)winH;
@@ -1922,24 +1912,15 @@ int Session::jindamMenuRowAt(int winX, int winY, int winW, int winH)
         return -1;
     }
     if (!m_JindamMenuOpen) {
-        return -3; // 닫힘 알약
+        return -3; // 닫힘 톱니 아이콘
     }
-    int ly = winY - top; // 패널 안에서의 y
-    if (ly < JINDAM_HEADER_H) {
-        return -2; // 헤더
-    }
-    int ry[JINDAM_ROWS];
-    int footY;
-    jindamRowLayout(ry, footY);
-    for (int i = 0; i < JINDAM_ROWS; i++) {
-        if (ly >= ry[i] && ly < ry[i] + JINDAM_ROW_H) {
-            return i;
+    int lx = winX - left; // 툴바 안에서의 x
+    for (int i = 0; i < m_JindamZoneCount; i++) {
+        if (lx >= m_JindamZoneX[i] && lx < m_JindamZoneX[i] + m_JindamZoneW[i]) {
+            return m_JindamZoneAct[i];
         }
     }
-    if (ly >= footY && ly < footY + JINDAM_FOOT_H) {
-        return 6; // 닫기
-    }
-    return -2; // 그룹 사이 빈 공간 → 동작 없음
+    return -2; // 버튼 사이 빈 공간 → 동작 없음
 }
 
 bool Session::jindamMenuRegion(int winX, int winY, int winW, int winH)

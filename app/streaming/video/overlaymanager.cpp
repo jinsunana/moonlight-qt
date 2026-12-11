@@ -21,7 +21,7 @@ OverlayManager::OverlayManager() :
 
     // 진담컴: 화질 메뉴 (오른쪽)
     m_Overlays[OverlayType::OverlayJindamMenu].color = {0xFF, 0xFF, 0xFF, 0xFF};
-    m_Overlays[OverlayType::OverlayJindamMenu].fontSize = 28;
+    m_Overlays[OverlayType::OverlayJindamMenu].fontSize = 22;
 
     // While TTF will usually not be initialized here, it is valid for that not to
     // be the case, since Session destruction is deferred and could overlap with

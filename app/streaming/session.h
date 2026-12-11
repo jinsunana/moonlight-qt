@@ -189,7 +189,12 @@ private:
     bool m_JindamMenuOpen = false;
     int  m_JindamMenuW = 0;
     int  m_JindamMenuH = 0;
-    int  m_JindamMenuHover = -99; // 마우스가 올라간 행 (-3 닫힘버튼, 0~6 행, 그 외 없음)
+    int  m_JindamMenuHover = -99; // 마우스가 올라간 영역 (-3 닫힘 아이콘, 0~6 버튼, 그 외 없음)
+    // 상단 툴바 클릭/호버 영역 (그리기와 히트테스트가 공유)
+    int  m_JindamZoneCount = 0;
+    int  m_JindamZoneX[12] = {0};   // 툴바 왼쪽 기준 x
+    int  m_JindamZoneW[12] = {0};
+    int  m_JindamZoneAct[12] = {0}; // 0~2 품질 / 3~4 코덱 / 5 전체화면 / 6 닫기
 public:
 
     void notifyMouseEmulationMode(bool enabled);
