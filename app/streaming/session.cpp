@@ -1684,27 +1684,94 @@ void Session::jindamReconnect()
     SDL_PushEvent(&event);
 }
 
-// 메뉴 X 영역 폭(픽셀). 메뉴는 오른쪽 가장자리에 붙는다.
-// ===== 진담컴: 오른쪽 화질 메뉴 (RePC 스타일 패널) =====
+// ===== 진담컴: 가운데 위 화질 메뉴 =====
 static const int JINDAM_MENU_TOP = 4;       // d3d11va 렌더 위치와 동일 (맨 위 4px)
-static const int JINDAM_PANEL_W  = 300;
-static const int JINDAM_HEADER_H = 50;
-static const int JINDAM_ROW_H    = 46;
-static const int JINDAM_ROWS     = 7;        // 저/중/고/H264/H265/전체화면/숨기기
+static const int JINDAM_PANEL_W  = 360;
+static const int JINDAM_HEADER_H = 60;
+static const int JINDAM_ROW_H    = 50;
+static const int JINDAM_GAP_H    = 10;       // 그룹 사이 간격
+static const int JINDAM_FOOT_H   = 46;       // 닫기 영역
+static const int JINDAM_RADIUS   = 16;
+static const int JINDAM_ROWS     = 6;        // 저/표준/고/H264/H265/전체화면 (닫기는 푸터=행 6)
 
-static void jindamBlit(SDL_Surface* dst, TTF_Font* font, const QByteArray& text, int x, int y, SDL_Color col)
+// 행 y좌표를 계산 (refresh와 hit-test가 똑같이 쓴다). 반환: 전체 높이
+static int jindamRowLayout(int* ry, int& footY)
+{
+    int y = JINDAM_HEADER_H;
+    for (int i = 0; i < JINDAM_ROWS; i++) {
+        if (i == 3 || i == 5) y += JINDAM_GAP_H; // 코덱, 화면 그룹 앞 간격
+        ry[i] = y;
+        y += JINDAM_ROW_H;
+    }
+    footY = y + JINDAM_GAP_H;
+    return footY + JINDAM_FOOT_H;
+}
+
+// 텍스트를 그리고 그 폭을 돌려준다
+static int jindamBlit(SDL_Surface* dst, TTF_Font* font, const QByteArray& text, int x, int y, SDL_Color col)
 {
     if (font == nullptr || text.isEmpty()) {
-        return;
+        return 0;
     }
     SDL_Surface* t = TTF_RenderUTF8_Blended(font, text.constData(), col);
     if (t == nullptr) {
-        return;
+        return 0;
     }
     SDL_SetSurfaceBlendMode(t, SDL_BLENDMODE_BLEND);
     SDL_Rect d = { x, y, t->w, t->h };
+    int w = t->w;
     SDL_BlitSurface(t, nullptr, dst, &d);
     SDL_FreeSurface(t);
+    return w;
+}
+
+// 모서리를 둥글게: 반지름 밖 모서리 픽셀을 투명하게
+static void jindamRoundCorners(SDL_Surface* s, int rad)
+{
+    if (rad <= 0 || s->format->BytesPerPixel != 4) return;
+    Uint32* px = (Uint32*)s->pixels;
+    int pitch = s->pitch / 4;
+    int w = s->w, h = s->h;
+    for (int cy = 0; cy < rad; cy++) {
+        for (int cx = 0; cx < rad; cx++) {
+            int dx = rad - 1 - cx, dy = rad - 1 - cy;
+            if (dx * dx + dy * dy > rad * rad) {
+                px[cy * pitch + cx] = 0;
+                px[cy * pitch + (w - 1 - cx)] = 0;
+                px[(h - 1 - cy) * pitch + cx] = 0;
+                px[(h - 1 - cy) * pitch + (w - 1 - cx)] = 0;
+            }
+        }
+    }
+}
+
+// 사각형에 색을 "덧칠"(알파 합성). SDL_FillRect는 블렌딩을 안 해서 직접 합성한다.
+static void jindamFillBlend(SDL_Surface* s, SDL_Rect rect, SDL_Color c)
+{
+    if (s->format->BytesPerPixel != 4) return;
+    Uint32* px = (Uint32*)s->pixels;
+    int pitch = s->pitch / 4;
+    int x0 = qMax(0, rect.x), y0 = qMax(0, rect.y);
+    int x1 = qMin(s->w, rect.x + rect.w), y1 = qMin(s->h, rect.y + rect.h);
+    float a = c.a / 255.0f;
+    for (int y = y0; y < y1; y++) {
+        for (int x = x0; x < x1; x++) {
+            Uint8 dr, dg, db, da;
+            SDL_GetRGBA(px[y * pitch + x], s->format, &dr, &dg, &db, &da);
+            Uint8 nr = (Uint8)(c.r * a + dr * (1 - a));
+            Uint8 ng = (Uint8)(c.g * a + dg * (1 - a));
+            Uint8 nb = (Uint8)(c.b * a + db * (1 - a));
+            Uint8 na = (Uint8)qMin(255.0f, c.a + da * (1 - a));
+            px[y * pitch + x] = SDL_MapRGBA(s->format, nr, ng, nb, na);
+        }
+    }
+}
+
+// 왼쪽 세로 강조 막대
+static void jindamAccentBar(SDL_Surface* s, int y, int rowH, SDL_Color c)
+{
+    SDL_Rect bar = { 14, y + 11, 4, rowH - 22 };
+    jindamFillBlend(s, bar, c);
 }
 
 void Session::jindamMenuRefresh()
@@ -1720,12 +1787,18 @@ void Session::jindamMenuRefresh()
     int codec = m_Preferences->videoCodecConfig;
 
     if (!m_JindamMenuOpen) {
-        // 닫힘: 가운데 위쪽 작은 삼각바 ▼
-        const int BW = 70, BH = 20;
+        // 닫힘: 가운데 위쪽 작은 알약 모양 "화질 ▾" (마우스 올리면 밝아짐)
+        const int BW = 92, BH = 28;
+        bool hot = (m_JindamMenuHover == -3);
         SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, BW, BH, 32, SDL_PIXELFORMAT_ARGB8888);
         if (!s) return;
-        SDL_FillRect(s, nullptr, SDL_MapRGBA(s->format, 24, 26, 32, 205));
-        jindamBlit(s, font, QByteArray("▼"), (BW - 14) / 2, (BH - lineH) / 2, SDL_Color{235, 238, 245, 255});
+        SDL_FillRect(s, nullptr, hot ? SDL_MapRGBA(s->format, 59, 130, 246, 238)
+                                     : SDL_MapRGBA(s->format, 22, 25, 34, 214));
+        QByteArray pill("화질 ▾");
+        int tw = 0; TTF_SizeUTF8(font, pill.constData(), &tw, nullptr);
+        jindamBlit(s, font, pill, (BW - tw) / 2, (BH - lineH) / 2 - 1,
+                   hot ? SDL_Color{255, 255, 255, 255} : SDL_Color{225, 232, 245, 255});
+        jindamRoundCorners(s, BH / 2);
         m_JindamMenuW = BW;
         m_JindamMenuH = BH;
         m_OverlayManager.setOverlayState(Overlay::OverlayJindamMenu, true);
@@ -1733,54 +1806,98 @@ void Session::jindamMenuRefresh()
         return;
     }
 
-    // 열림: 전체 패널
-    int H = JINDAM_HEADER_H + JINDAM_ROWS * JINDAM_ROW_H;
-    SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, JINDAM_PANEL_W, H, 32, SDL_PIXELFORMAT_ARGB8888);
-    if (!s) return;
-    SDL_FillRect(s, nullptr, SDL_MapRGBA(s->format, 22, 24, 30, 236));
-
-    // 헤더: 현재 화질
-    QString codecName = jindamCodecName((StreamingPreferences::VideoCodecConfig)codec);
-    QString header = QStringLiteral("%1fps · %2Mbps · %3").arg(fps).arg(mbps).arg(codecName);
-    jindamBlit(s, font, header.toUtf8(), 16, (JINDAM_HEADER_H - lineH) / 2, SDL_Color{255, 255, 255, 255});
-    SDL_Rect hl = { 0, JINDAM_HEADER_H - 3, JINDAM_PANEL_W, 3 };
-    SDL_FillRect(s, &hl, SDL_MapRGBA(s->format, 59, 130, 246, 255));
-
     // 현재 활성 행
     int activeQ = (fps == 30) ? 0 : (mbps >= 15 ? 2 : 1);
     int activeCodec = (codec == StreamingPreferences::VCC_FORCE_H264) ? 3
                     : (codec == StreamingPreferences::VCC_FORCE_HEVC) ? 4 : -1;
 
-    const char* rows[JINDAM_ROWS] = {
-        "저비트레이트  30fps / 5Mbps",   // 저비트레이트
-        "중비트레이트  60fps / 10Mbps",  // 중비트레이트
-        "고비트레이트  60fps / 15Mbps",  // 고비트레이트
-        "H.264 (코덱)",                                   // H.264 (코덱)
-        "H.265 (코덱, 끊길 때 변경)", // H.265 (코덱, 끊길 때 변경)
-        "전체화면 / 창모드 전환", // 전체화면 / 창모드 전환
-        "숨기기"                                       // 숨기기
+    // 각 행의 메인 라벨 / 보조 설명
+    struct Row { const char* label; const char* sub; };
+    const Row rows[JINDAM_ROWS] = {
+        { "저화질",        "30fps · 5Mbps" },
+        { "표준화질",      "60fps · 10Mbps" },
+        { "고화질",        "60fps · 15Mbps" },
+        { "H.264",         "기본 · 호환" },
+        { "H.265",         "끊길 때" },
+        { "전체화면 전환", "" },
     };
 
+    int ry[JINDAM_ROWS];
+    int footY;
+    int H = jindamRowLayout(ry, footY);
+
+    SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, JINDAM_PANEL_W, H, 32, SDL_PIXELFORMAT_ARGB8888);
+    if (!s) return;
+    SDL_FillRect(s, nullptr, SDL_MapRGBA(s->format, 18, 20, 27, 244));
+
+    // 헤더: 현재 상태
+    QString codecName = jindamCodecName((StreamingPreferences::VideoCodecConfig)codec);
+    jindamBlit(s, font, QByteArray("현재"), 20, 12, SDL_Color{120, 130, 150, 255});
+    QString header = QStringLiteral("%1fps · %2Mbps · %3").arg(fps).arg(mbps).arg(codecName);
+    jindamBlit(s, font, header.toUtf8(), 20, 12 + lineH - 6, SDL_Color{255, 255, 255, 255});
+
     for (int i = 0; i < JINDAM_ROWS; i++) {
-        int ry = JINDAM_HEADER_H + i * JINDAM_ROW_H;
-        if (i == activeQ) {
-            SDL_Rect r = { 0, ry, JINDAM_PANEL_W, JINDAM_ROW_H };
-            SDL_FillRect(s, &r, SDL_MapRGBA(s->format, 59, 130, 246, 70));
+        bool hover = (m_JindamMenuHover == i);
+        bool isQ = (i == activeQ);
+        bool isC = (i == activeCodec);
+        SDL_Rect r = { 8, ry[i], JINDAM_PANEL_W - 16, JINDAM_ROW_H };
+
+        // 배경: 활성 > 호버 순으로 색을 덧칠
+        if (isQ)      jindamFillBlend(s, r, SDL_Color{59, 130, 246, (Uint8)(hover ? 95 : 60)});
+        else if (isC) jindamFillBlend(s, r, SDL_Color{34, 170, 95, (Uint8)(hover ? 110 : 72)});
+        else if (hover) jindamFillBlend(s, r, SDL_Color{255, 255, 255, 26});
+
+        // 왼쪽 강조 막대
+        if (isQ)       jindamAccentBar(s, ry[i], JINDAM_ROW_H, SDL_Color{59, 130, 246, 255});
+        else if (isC)  jindamAccentBar(s, ry[i], JINDAM_ROW_H, SDL_Color{34, 190, 110, 255});
+        else if (hover) jindamAccentBar(s, ry[i], JINDAM_ROW_H, SDL_Color{150, 165, 190, 220});
+
+        int ty = ry[i] + (JINDAM_ROW_H - lineH) / 2;
+        SDL_Color main = (isQ || isC) ? SDL_Color{255, 255, 255, 255} : SDL_Color{228, 233, 243, 255};
+        int lx = jindamBlit(s, font, QByteArray(rows[i].label), 30, ty, main);
+        if (rows[i].sub[0]) {
+            jindamBlit(s, font, QByteArray(rows[i].sub), 30 + lx + 14, ty, SDL_Color{138, 148, 166, 255});
         }
-        if (i == activeCodec) {
-            SDL_Rect r = { 0, ry, JINDAM_PANEL_W, JINDAM_ROW_H };
-            SDL_FillRect(s, &r, SDL_MapRGBA(s->format, 34, 150, 80, 90));
+        // 현재 선택 표시: 오른쪽 체크
+        if (isQ || isC) {
+            jindamBlit(s, font, QByteArray("✓"), JINDAM_PANEL_W - 40, ty,
+                       isQ ? SDL_Color{120, 170, 255, 255} : SDL_Color{90, 215, 140, 255});
         }
-        SDL_Rect div = { 12, ry, JINDAM_PANEL_W - 24, 1 };
-        SDL_FillRect(s, &div, SDL_MapRGBA(s->format, 255, 255, 255, 28));
-        SDL_Color col = (i == 6) ? SDL_Color{150, 160, 175, 255} : SDL_Color{232, 236, 245, 255};
-        jindamBlit(s, font, QByteArray(rows[i]), 16, ry + (JINDAM_ROW_H - lineH) / 2, col);
     }
+
+    // 닫기 (푸터): 위에 얇은 구분선 + 가운데 글자
+    SDL_Rect sep = { 16, footY - JINDAM_GAP_H / 2, JINDAM_PANEL_W - 32, 1 };
+    jindamFillBlend(s, sep, SDL_Color{255, 255, 255, 30});
+    {
+        bool hover = (m_JindamMenuHover == 6);
+        SDL_Rect r = { 8, footY, JINDAM_PANEL_W - 16, JINDAM_FOOT_H };
+        if (hover) jindamFillBlend(s, r, SDL_Color{255, 255, 255, 24});
+        // 가운데 정렬
+        QByteArray closeTxt("✕ 닫기");
+        int tw = 0; TTF_SizeUTF8(font, closeTxt.constData(), &tw, nullptr);
+        jindamBlit(s, font, closeTxt, (JINDAM_PANEL_W - tw) / 2, footY + (JINDAM_FOOT_H - lineH) / 2,
+                   hover ? SDL_Color{235, 238, 245, 255} : SDL_Color{150, 160, 175, 255});
+    }
+
+    jindamRoundCorners(s, JINDAM_RADIUS);
 
     m_JindamMenuW = JINDAM_PANEL_W;
     m_JindamMenuH = H;
     m_OverlayManager.setOverlayState(Overlay::OverlayJindamMenu, true);
     m_OverlayManager.setCustomOverlaySurface(Overlay::OverlayJindamMenu, s);
+}
+
+// 마우스가 올라간 행을 추적해 메뉴를 다시 그린다 (클릭 전에 표시)
+void Session::jindamMenuHover(int winX, int winY, int winW, int winH)
+{
+    int hv = jindamMenuRowAt(winX, winY, winW, winH);
+    if (hv == -2) hv = -99;       // 헤더 위는 강조 없음
+    if (!m_JindamMenuOpen && hv != -3) hv = -99; // 닫힘 상태에선 알약 위만
+    if (hv == m_JindamMenuHover) {
+        return;
+    }
+    m_JindamMenuHover = hv;
+    jindamMenuRefresh();
 }
 
 void Session::jindamMenuSetup()
@@ -1805,15 +1922,24 @@ int Session::jindamMenuRowAt(int winX, int winY, int winW, int winH)
         return -1;
     }
     if (!m_JindamMenuOpen) {
-        return -3; // 닫힘 버튼
+        return -3; // 닫힘 알약
     }
-    if (winY < top + JINDAM_HEADER_H) {
+    int ly = winY - top; // 패널 안에서의 y
+    if (ly < JINDAM_HEADER_H) {
         return -2; // 헤더
     }
-    int row = (winY - top - JINDAM_HEADER_H) / JINDAM_ROW_H;
-    if (row < 0) row = 0;
-    if (row >= JINDAM_ROWS) row = JINDAM_ROWS - 1;
-    return row;
+    int ry[JINDAM_ROWS];
+    int footY;
+    jindamRowLayout(ry, footY);
+    for (int i = 0; i < JINDAM_ROWS; i++) {
+        if (ly >= ry[i] && ly < ry[i] + JINDAM_ROW_H) {
+            return i;
+        }
+    }
+    if (ly >= footY && ly < footY + JINDAM_FOOT_H) {
+        return 6; // 닫기
+    }
+    return -2; // 그룹 사이 빈 공간 → 동작 없음
 }
 
 bool Session::jindamMenuRegion(int winX, int winY, int winW, int winH)
@@ -1828,14 +1954,15 @@ void Session::jindamMenuClick(int winX, int winY, int winW, int winH)
         return; // 영역밖 또는 헤더
     }
     if (row == -3) {
-        // 닫힘 버튼 → 연다
+        // 닫힘 알약 → 연다
         m_JindamMenuOpen = true;
+        m_JindamMenuHover = -99;
         jindamMenuRefresh();
         return;
     }
     switch (row) {
     case 0: jindamSetQuality(1); break;   // 저
-    case 1: jindamSetQuality(2); break;   // 중
+    case 1: jindamSetQuality(2); break;   // 표준
     case 2: jindamSetQuality(3); break;   // 고
     case 3: // H.264
         if (m_Preferences->videoCodecConfig != StreamingPreferences::VCC_FORCE_H264) {
@@ -1855,11 +1982,13 @@ void Session::jindamMenuClick(int winX, int winY, int winW, int winH)
         break;
     case 5: // 전체화면
         m_JindamMenuOpen = false;
+        m_JindamMenuHover = -99;
         jindamMenuRefresh();
         toggleFullscreen();
         break;
-    case 6: // 숨기기
+    case 6: // 닫기
         m_JindamMenuOpen = false;
+        m_JindamMenuHover = -99;
         jindamMenuRefresh();
         break;
     default:

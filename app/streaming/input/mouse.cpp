@@ -106,6 +106,13 @@ void SdlInputHandler::handleMouseButtonEvent(SDL_MouseButtonEvent* event)
 
 void SdlInputHandler::handleMouseMotionEvent(SDL_MouseMotionEvent* event)
 {
+    // 진담컴: 화질 메뉴 위에 마우스가 올라가면 클릭 전에 강조 표시
+    if (event->which != SDL_TOUCH_MOUSEID) {
+        int jmw, jmh;
+        SDL_GetWindowSize(m_Window, &jmw, &jmh);
+        Session::get()->jindamMenuHover(event->x, event->y, jmw, jmh);
+    }
+
     if (!isCaptureActive()) {
         // Not capturing
         return;

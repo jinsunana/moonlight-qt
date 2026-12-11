@@ -179,6 +179,7 @@ private:
     void jindamMenuSetup();
     bool jindamMenuRegion(int winX, int winY, int winW, int winH);
     void jindamMenuClick(int winX, int winY, int winW, int winH);
+    void jindamMenuHover(int winX, int winY, int winW, int winH);
 
 private:
     void jindamReconnect();
@@ -188,6 +189,7 @@ private:
     bool m_JindamMenuOpen = false;
     int  m_JindamMenuW = 0;
     int  m_JindamMenuH = 0;
+    int  m_JindamMenuHover = -99; // 마우스가 올라간 행 (-3 닫힘버튼, 0~6 행, 그 외 없음)
 public:
 
     void notifyMouseEmulationMode(bool enabled);
