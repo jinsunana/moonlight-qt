@@ -1,4 +1,4 @@
-; 진담컴 원격 - 손님용 설치 프로그램 (Inno Setup)
+﻿; 진담컴 원격 - 손님용 설치 프로그램 (Inno Setup)
 ; 빌드: iscc /O"out" /DSrc="<포터블 폴더 절대경로>" jindam\JindamRemote.iss
 ; 버전은 CI_VERSION 환경변수에서 가져옴 (없으면 0.0)
 
