@@ -55,7 +55,7 @@ jobs:
           $d = "build/deploy-x64-release"
           Rename-Item "$d/Moonlight.exe" "JindamRemote.exe"
           if (Test-Path "$d/portable.dat.inactive") { Remove-Item "$d/portable.dat.inactive" }
-          Copy-Item "app/jindam.ico" "$d/jindam.ico" -Force
+          Copy-Item "app/res/jindam.ico" "$d/jindam.ico" -Force
           New-Item -ItemType Directory -Force -Path out | Out-Null
           Compress-Archive -Path "$d/*" -DestinationPath "out/JindamRemote-$env:CI_VERSION.zip"
 
