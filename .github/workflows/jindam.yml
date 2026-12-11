@@ -55,13 +55,25 @@ jobs:
           $d = "build/deploy-x64-release"
           Rename-Item "$d/Moonlight.exe" "JindamRemote.exe"
           if (Test-Path "$d/portable.dat.inactive") { Remove-Item "$d/portable.dat.inactive" }
+          Copy-Item "app/jindam.ico" "$d/jindam.ico" -Force
           New-Item -ItemType Directory -Force -Path out | Out-Null
           Compress-Archive -Path "$d/*" -DestinationPath "out/JindamRemote-$env:CI_VERSION.zip"
+
+      - name: Make installer (손님용 설치 프로그램)
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          $src = Join-Path $PWD "build\deploy-x64-release"
+          & "$iscc" /O"$PWD\out" /DSrc="$src" "jindam\JindamRemote.iss"
+          if (-not (Test-Path "out/JindamRemoteSetup.exe")) { throw "installer build failed" }
 
       - name: Upload
         uses: actions/upload-artifact@v6
         with:
           name: JindamRemote-${{ env.CI_VERSION }}
-          path: out/*.zip
+          path: |
+            out/JindamRemoteSetup.exe
+            out/*.zip
           compression-level: 0
           if-no-files-found: error
